@@ -24,39 +24,69 @@ FastAPI es la opción recomendada para v2 por validación de entradas, modelos c
 - Retirar el reporte BI legacy.
 - Agendar, buscar, editar, reprogramar y cancelar citas.
 - Buscar por placa, DNI, teléfono y nombre; admitir coincidencias parciales por nombre.
-- Mostrar historial por cliente con fecha y hora, sede, estado, clasificación del servicio, agente y comentarios.
-- Cada cita tendrá un ID único, estable y disponible para el API y el Excel.
-- Cancelar cambia el estado y conserva la cita.
-- Registrar quién editó o reprogramó, cuándo y los valores anteriores.
-- En el planner, permitir arrastrar una cita a un espacio libre de otra fecha u hora dentro de la sede actual. Guardar al soltar y mostrar el resultado. Si el espacio ya no está libre, revertir y avisar.
-- Para cambiar de sede, usar la acción **Editar**.
+- Mostrar primero los resultados más recientes y permitir abrir el historial relacionado.
+- Al seleccionar una cita previa, precargar en el formulario sus datos más recientes de contacto y vehículo; la teleoperadora podrá corregirlos. Esto no crea una ficha maestra.
+- Campos obligatorios al agendar: placa, nombre y teléfono.
+- Campos opcionales: DNI, correo, modelo y tipo de vehículo.
+- No crear ni mantener fichas permanentes de clientes o motos en esta primera versión.
+- Cada cita tendrá un ID único disponible en el API y Excel. Los IDs históricos de logcitas.id_lg se conservarán en la migración.
+- Una edición de datos que no cambie fecha, hora ni sede conserva el ID y registra auditoría de los valores anteriores y nuevos.
+- Reprogramar crea una nueva cita con un ID nuevo. La cita anterior queda como Reprogramada y vinculada a la nueva. Esto aplica a reprogramaciones desde el planner y desde Editar, incluso si cambia la sede.
+- Registrar quién hizo cada cambio, cuándo y los valores pertinentes.
+- Cancelar conserva la cita en el historial y la incluye en reportes. El motivo es opcional.
+- En el planner, arrastrar una cita a un espacio libre de otra fecha u hora dentro de la sede actual. Al soltar, confirmar disponibilidad y mostrar el resultado. Si el espacio ya no está libre, revertir y avisar.
+- Para cambiar de sede, usar la acción Editar.
+- Permitir arrastrar una cita al tachito de basura. Mostrar confirmación; al aceptar, cancelarla y liberar su cupo.
+
+### Selección de fecha y hora
+
+- Permitir agendar hasta 14 días por adelantado.
+- Mostrar primero una tira desplazable con los próximos días; los domingos, fechas cerradas y fechas sin disponibilidad no se podrán seleccionar.
+- Incluir una opción para abrir el calendario mensual Material de Flutter y elegir otra fecha dentro del horizonte de 14 días.
+- Tras elegir fecha, presentar los horarios disponibles en una cuadrícula clara, agrupada por mañana/tarde y con cupos restantes.
+- Al seleccionar un horario, reservarlo temporalmente por 5 minutos para evitar que dos teleoperadoras completen simultáneamente el mismo cupo.
+- Al enviar el formulario, comprobar otra vez la disponibilidad antes de guardar. Si ya no está disponible, informar y no registrar la cita.
 
 ### Horarios y cupos
 
 Pantalla de administración para definir por sede:
 
-- Horario de lunes a viernes.
-- Horario del sábado.
+- Horario de lunes a viernes, compartido para esos días.
+- Horario del sábado, independiente.
 - Domingo cerrado.
 - Intervalo de citas de 15, 20 o 30 minutos.
 - Cantidad de espacios por intervalo.
 - Fecha de vigencia para cambios de configuración.
+- Cierre de una sede en fechas puntuales por feriado, mantenimiento u otro motivo.
 
-Las citas existentes conservarán su horario aun cuando la configuración cambie. La capacidad actual de referencia es de dos espacios por intervalo de 20 minutos; debe contrastarse con la operación antes de migrar.
+Las citas existentes conservarán su horario aun cuando la configuración cambie. La capacidad actual de referencia es de dos espacios por intervalo de 20 minutos.
 
 ### Catálogo de servicios SAP
 
 - Sustituir los tres desplegables legacy por una jerarquía de tres niveles basada en el catálogo vigente de SAP.
 - Orden inicial de Nivel 1: Mecánica, B&P, Otros, PDI.
 - Filtrar Nivel 2 por Nivel 1 y Nivel 3 por Nivel 2.
-- Guardar en cada cita el texto de los tres niveles como snapshot, para que cambios futuros del catálogo no alteren el historial.
-- Administradores autorizados mantienen el catálogo desde la web.
+- Las citas nuevas guardan los textos de los tres niveles seleccionados.
+- Mantener sin cambios los textos de servicio guardados en las citas históricas, aunque ya no existan en el catálogo SAP.
+- Los campos legacy TipoProblema, SuptipoProblema y TipoLlamada corresponden a los tres niveles históricos y se conservan como texto en esas citas.
+- Las personas autorizadas pueden administrar el catálogo. Los servicios que dejan de usarse se desactivan en vez de borrarse, para mantener el historial.
 
-### Roles
+### Roles y acceso de usuarios
 
-- **Teleoperadora:** crear, buscar, editar, reprogramar y cancelar citas.
-- **Supervisora y usuarios designados:** administrar horarios, cupos y catálogo; exportar a Excel.
-- **Superadministrador:** gestionar altas/bajas de usuarios y asignar roles; consultar costos en una pantalla de solo lectura.
+Se usarán tres roles:
+
+- **Operador:** crear, buscar, editar, reprogramar y cancelar citas.
+- **Supervisor:** administrar horarios, cupos y catálogo; exportar a Excel si está designado.
+- **Superadministrador:** crear/desactivar usuarios, asignar roles y consultar costos en una pantalla de solo lectura.
+
+- No migrar usuarios antiguos. Crear las cuentas una por una para el personal vigente.
+- La primera cuenta de Superadministrador será la de Walther.
+- El administrador asigna una clave temporal; al primer ingreso, el usuario debe establecer su propia clave.
+- Guardar contraseñas con hash seguro; no mediante cifrado reversible. Usar HTTPS.
+- No usar correo ni factores de autenticación para restablecer claves; el administrador las restablece.
+- La autenticación del API de consulta para call center será sencilla y de solo lectura.
+- En la base nueva se declararán llaves foráneas para relaciones claras. En registros históricos se conservarán como texto los nombres de usuarios y otros datos que no correspondan a cuentas nuevas.
+- No colocar credenciales en Flutter ni en el repositorio.
 
 La pantalla de costos solo muestra información. La configuración de facturación se gestiona en las consolas de los proveedores.
 
@@ -64,6 +94,8 @@ La pantalla de costos solo muestra información. La configuración de facturaci�
 
 - Exponer una consulta autenticada de solo lectura que entregue la sábana completa de citas, con ID único y cancelaciones incluidas.
 - Filtros independientes por rango de fecha de creación y por rango de fecha de agendamiento.
+- Usar FechaRegistro como fecha de creación; Fecha y Hora representan la fecha y hora agendadas.
+- Incluir registros anteriores que fueron reprogramados y sus citas nuevas vinculadas, cada una con su propio ID.
 - Permitir paginación para evitar respuestas excesivamente grandes.
 - Mantener los campos necesarios para analizar citas y contrastarlas con resultados del call center.
 - La integración específica con cada herramienta de call center se realizará después; por ahora la API expondrá los datos.
@@ -74,18 +106,18 @@ La pantalla de costos solo muestra información. La configuración de facturaci�
 - Disponible solo para supervisora y usuarios designados.
 - Filtros independientes por fecha de creación y fecha de agendamiento.
 
-### Acceso
-
-- Cuentas individuales para el personal y roles sencillos.
-- Contraseñas almacenadas mediante hash seguro; transporte HTTPS.
-- Autenticación simple del API para los lectores del call center, con permiso de solo lectura.
-- No colocar credenciales en Flutter ni en el repositorio.
-
 ## Migración de datos
 
-- Migrar todo el historial de citas y la base de clientes/motos que siga disponible en la base actual.
-- Bajar una muestra primero y documentar mapeo, formatos, duplicados, valores faltantes y compatibilidad.
-- Reorganizar el modelo de datos si mejora mantenimiento y consistencia; mantener snapshots de datos de cliente y servicio en la cita para preservar el contexto histórico.
+- Migrar todo el historial de citas todavía disponible desde las tablas de citas. No migrar base1 ni crear un padrón de clientes/motos en esta primera versión.
+- Conservar los IDs de logcitas.id_lg como IDs de las citas históricas. Las citas nuevas y las creadas por reprogramación recibirán IDs nuevos.
+- FechaRegistro representa la fecha de creación de la cita; Fecha y Hora representan cuándo estaba agendada.
+- Si FechaEliminado tiene valor, la cita se migra como cancelada y ese valor se usa como fecha de cancelación.
+- FechaModificado indica que el registro fue modificado. Edicion identifica al usuario que hizo la última modificación. El sistema antiguo sobrescribía el registro original; no es posible reconstruir los valores previos a la última edición.
+- Mantener en las citas históricas el usuario y los datos de contacto/vehículo que ya están guardados allí, sin crear cuentas o fichas maestras.
+- Mantener los niveles de servicio históricos como texto; no traducirlos al nuevo catálogo SAP.
+- Revisar las tablas calendario, logcitas, horario y sedes para completar el mapeo. Excluir factura, facturaauto y facturamoto.
+- Bajar una muestra primero y documentar formatos, duplicados, valores faltantes, relaciones y compatibilidad.
+- Reorganizar el modelo de datos si mejora mantenimiento y consistencia; preservar snapshots de cliente, vehículo y servicio en la cita para el contexto histórico.
 - Comparar conteos y muestras entre origen y destino antes del cambio definitivo.
 - Algunas citas fueron eliminadas físicamente en el sistema anterior. Solo se podrán recuperar desde un respaldo existente.
 - Apagar servicios Azure después de validar la migración y completar el cambio a v2.
@@ -108,10 +140,10 @@ La pantalla interna de superadministrador será de consulta. El monto, alertas y
 
 ## Fases
 
-1. **Diagnóstico y muestra:** revisar muestra real de la base y completar el mapeo de datos y reglas de cupo.
-2. **Diseño:** cerrar modelo MySQL, contratos API, roles, catálogo y configuración de calendario.
-3. **MVP:** API, login, catálogo, disponibilidad, reserva atómica, agenda, búsqueda, planner y administración.
-4. **Migración:** importar historial y clientes/motos; revisar conteos, IDs, estados y datos no migrados.
+1. **Diagnóstico y muestra:** terminar mapeo de las tablas de citas, validar datos anonimizados, revisar relaciones y reglas de cupo.
+2. **Diseño:** cerrar modelo MySQL con llaves foráneas, contratos API, roles, catálogo y configuración de calendario.
+3. **MVP:** API, login, catálogo, disponibilidad, reserva temporal y validación final, agenda, búsqueda, planner y administración.
+4. **Migración:** importar historial disponible de citas; revisar conteos, IDs, estados, servicios históricos y datos no migrados.
 5. **Piloto y corte:** validar con teleoperadoras, migrar cambios finales, activar v2 y luego retirar Azure.
 6. **Operación:** configurar alertas, revisar costos y documentar respaldos, restauración y soporte.
 

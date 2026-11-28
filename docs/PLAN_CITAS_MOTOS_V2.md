@@ -1,7 +1,7 @@
 # Plan de actualización — Citas de motos v2
 
-**Estado:** planificación funcional y técnica; no se ha iniciado la implementación.  
-**Actualizado:** 2026-11-27
+**Estado:** alcance funcional y arquitectura acordados; esqueleto técnico iniciado en la rama `feature/v2-foundation`. Fase 1 (diagnóstico y muestra) en curso; falta cerrar el mapeo y el diseño del modelo.  
+**Actualizado:** 2026-11-28
 
 ## Objetivo
 
@@ -140,7 +140,7 @@ La pantalla interna de superadministrador será de consulta. El monto, alertas y
 
 ## Fases
 
-1. **Diagnóstico y muestra:** terminar mapeo de las tablas de citas, validar datos anonimizados, revisar relaciones y reglas de cupo.
+1. **Diagnóstico y muestra (en curso):** DDL y muestras anonimizadas recibidas. Se inició el mapeo; falta resolver discrepancias de horarios, revisar calidad/formatos y completar la relación entre citas y calendario.
 2. **Diseño:** cerrar modelo MySQL con llaves foráneas, contratos API, roles, catálogo y configuración de calendario.
 3. **MVP:** API, login, catálogo, disponibilidad, reserva temporal y validación final, agenda, búsqueda, planner y administración.
 4. **Migración:** importar historial disponible de citas; revisar conteos, IDs, estados, servicios históricos y datos no migrados.

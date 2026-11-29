@@ -25,7 +25,7 @@
 | `Hora` | Hora agendada | Convertir a tipo TIME sin redondearla | Confirmado |
 | `Placa` | Placa del vehículo | Guardar como snapshot en la cita, normalizando espacios externos; conservar el valor original en staging para auditoría | Alto |
 | `Modelo` | Modelo del vehículo | Guardar como snapshot textual opcional | Alto |
-| `Nveh` | Parece indicar tipo de vehículo (en la muestra: valores como MOTO/CUATRIMOTO) | Mapear provisionalmente a tipo de vehículo; confirmar dominio con valores agregados | Provisional |
+| `Nveh` | Campo heterogéneo: la muestra agregada contiene marcadores vacíos y valores que parecen pertenecer a modelo o placa | Preservar solo como `legacy_nveh` de texto; no convertir en tipo de vehículo. En citas históricas, `vehicle_type` queda sin valor si no hay otra fuente confiable | Confirmado que no es confiable como tipo
 | `Nombre` | Nombre/contacto asociado a la cita | Guardar como snapshot; no crear ficha maestra | Confirmado |
 | `Documento` | Documento/DNI de contacto | Guardar como snapshot opcional; no asumir validez solo por formato | Alto |
 | `Correo` | Correo asociado | Guardar como snapshot opcional, preservando histórico | Alto |
@@ -35,10 +35,10 @@
 | `TipoLlamada` | Nivel 3 histórico del servicio | Copiar el texto exactamente en el nivel 3 histórico | Confirmado por acuerdo |
 | `Sede` | Sede de la cita | Relacionar con sede v2 tras resolver alias; conservar también el texto original | Confirmado; alias pendientes |
 | `Comentarios` | Motivo/notas de la cita | Guardar como texto opcional; no imponer su contenido como categoría | Alto |
-| `FechaRegistro` | Fecha de creación de la cita | Convertir a tipo DATE (o DATETIME si el origen contiene hora en otras filas); fecha de creación confirmada por el usuario | Confirmado; tipo temporal exacto pendiente de revisar |
+| `FechaRegistro` | Fecha de creación de la cita | Convertir a tipo DATE; fecha de creación confirmada por el usuario y el perfil agregado indica formato d-m-yyyy en las 82,994 filas | Confirmado
 | `Edicion` | Campo legacy relacionado con edición | Conservar el valor bruto en staging hasta comparar con `UsuarioEditor` | Pendiente: coexiste otro campo con nombre similar |
-| `FechaModificado` | Señala que el registro fue modificado; el registro original se sobrescribía | Conservar como último indicador/fecha de modificación disponible; no prometer historial de valores que el legacy no guardó | Confirmado en semántica; formato por revisar |
-| `FechaEliminado` | Si tiene valor, la cita fue cancelada; indica cuándo | Mapear estado a Cancelada y conservar fecha de cancelación | Confirmado |
+| `FechaModificado` | Señala que el registro fue modificado; el registro original se sobrescribía | Conservar si tiene valor; no prometer historial de valores anteriores | Semántica confirmada; las 82,994 filas consultadas lo tienen vacío
+| `FechaEliminado` | Si tiene valor, la cita fue cancelada; indica cuándo | Mapear estado a Cancelada y conservar fecha de cancelación cuando exista | Semántica confirmada; las 82,994 filas consultadas lo tienen vacío
 | `UsuarioEditor` | Campo adicional de editor en el DDL | Conservar texto bruto hasta revisar uso y relación con `Edicion` | Pendiente |
 
 ### Regla de conservación histórica
@@ -64,6 +64,6 @@ La migración debe conservar en una tabla/archivo de staging el ID y los valores
 
 1. Conteos de tablas y estado de integridad de `calendario.Idlog`.
 2. Lista agregada de nombres de sedes y variantes históricas.
-3. Dominio de valores de `Nveh`, estados de `horario` y uso de `Edicion` frente a `UsuarioEditor`.
-4. Confirmar formatos reales de `FechaRegistro`, `FechaModificado` y `FechaEliminado`.
-5. Cuantificar filas irregulares, datos faltantes y duplicados con un análisis del respaldo/exportación completa, no con esta pequeña muestra.
+3. Definir qué sedes históricas siguen habilitadas para agendar en v2.
+4. Cuantificar filas irregulares y placeholders en campos además de `Nveh`, usando un respaldo/exportación completa.
+5. Mantener `Edicion` y `UsuarioEditor` en staging si se recuperaran datos de otro respaldo; en el conjunto consultado ambos están vacíos.

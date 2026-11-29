@@ -64,6 +64,6 @@ La migración debe conservar en una tabla/archivo de staging el ID y los valores
 
 1. Conteos de tablas y estado de integridad de `calendario.Idlog`.
 2. Lista agregada de nombres de sedes y variantes históricas.
-3. Definir qué sedes históricas siguen habilitadas para agendar en v2.
+3. Las cuatro sedes históricas —Panama, San Miguel, SM MML y Surquillo— quedan habilitadas para nuevas citas.
 4. Cuantificar filas irregulares y placeholders en campos además de `Nveh`, usando un respaldo/exportación completa.
 5. Mantener `Edicion` y `UsuarioEditor` en staging si se recuperaran datos de otro respaldo; en el conjunto consultado ambos están vacíos.

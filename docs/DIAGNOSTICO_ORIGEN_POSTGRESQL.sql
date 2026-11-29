@@ -93,12 +93,19 @@ WHERE NULLIF(BTRIM("Sede"), '') IS NOT NULL
 GROUP BY BTRIM("Sede")
 ORDER BY origen, valor;
 
--- 6) Valores de tipo de vehículo (Nveh) y su frecuencia.
-SELECT BTRIM("Nveh") AS tipo_vehiculo_legacy, COUNT(*) AS frecuencia
+-- 6) Calidad agregada de Nveh. No lista valores crudos porque algunos pueden
+-- parecer identificadores, placas o modelos.
+SELECT
+    CASE
+        WHEN NULLIF(BTRIM("Nveh"), '') IS NULL THEN 'vacio'
+        WHEN BTRIM("Nveh") IN ('.', '..', '-') THEN 'marcador_sin_dato'
+        ELSE 'otro_valor'
+    END AS categoria,
+    COUNT(*) AS filas,
+    COUNT(DISTINCT BTRIM("Nveh")) AS valores_distintos
 FROM public.logcitas
-GROUP BY BTRIM("Nveh")
-ORDER BY frecuencia DESC, tipo_vehiculo_legacy
-LIMIT 100;
+GROUP BY categoria
+ORDER BY categoria;
 
 -- 7) Configuración legacy de horario (agrupada, sin citas ni datos personales).
 SELECT BTRIM("Ri") AS inicio, BTRIM("Rf") AS fin,

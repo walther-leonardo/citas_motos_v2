@@ -45,7 +45,7 @@ Los valores encontrados en `logcitas` y `calendario` son:
 | SM MML | 23,525 |
 | Surquillo | 22,223 |
 
-La tabla catálogo `sedes` contiene solo San Miguel y Surquillo. El catálogo legacy está incompleto respecto a las citas históricas; no debe ser la única fuente para construir las sedes de v2. Migrar los cuatro nombres históricos, conservar el texto original y confirmar qué sedes aceptarán nuevas citas.
+La tabla catálogo `sedes` contiene solo San Miguel y Surquillo. El catálogo legacy está incompleto respecto a las citas históricas; no debe ser la única fuente para construir las sedes de v2. Migrar los cuatro nombres históricos, conservar el texto original y las cuatro sedes —Panama, San Miguel, SM MML y Surquillo— quedan confirmadas para nuevas citas.
 
 `horario` tiene 44 intervalos únicos de 15 minutos, desde 07:00 hasta 18:00, todos con estado `ok`. El esquema no relaciona esos intervalos a una sede o día. Para v2, iniciar con intervalo de 20 minutos por sede según el acuerdo del negocio y configurar L–V, sábado y cierres por separado.
 
@@ -65,4 +65,4 @@ La distribución agregada muestra 51,273 puntos, 3,440 dobles puntos y 187 vací
 3. Copiar sede, contacto, vehículo y los tres textos de servicio como snapshots históricos, sin crear ficha maestra ni reinterpretar servicios.
 4. Mantener la fila de calendario huérfana en el informe de excepciones; no crear una cita ficticia para satisfacer una FK.
 5. Las cancelaciones y modificaciones históricas no están presentes en estas columnas del conjunto activo. Cualquier historia adicional dependerá de respaldos externos.
-6. La tabla `sedes` legacy requiere reconciliación; incorporar los cuatro nombres utilizados en citas, con su etiqueta original, y marcar cada sede activa/inactiva según confirmación del negocio.
+6. La tabla `sedes` legacy requiere reconciliación; incorporar los cuatro nombres utilizados en citas, con su etiqueta original, y marcar las cuatro como activas para nuevas citas.

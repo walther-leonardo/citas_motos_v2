@@ -1,6 +1,6 @@
 # Propuesta de esquema relacional — Citas Motos v2
 
-**Estado:** borrador de diseño; revisar antes de implementar migraciones.  
+**Estado:** propuesta confirmada funcionalmente; los tres niveles SAP son obligatorios en citas nuevas. DDL inicial preparado en `backend/migrations/001_initial_schema.sql`.  
 **Motor objetivo:** TiDB Cloud compatible con MySQL.  
 **Uso previsto:** aplicación interna, aproximadamente 20 usuarios y hasta 1,000 operaciones diarias.
 
@@ -100,7 +100,8 @@ La importación debe emitir un reporte de excepciones. La fila calendario huérf
 
 ## Decisiones aún por confirmar antes de generar el DDL
 
-1. **Servicio requerido:** el comentario/motivo libre ya está acordado como opcional. Falta definir si para una cita nueva se exige seleccionar los tres niveles SAP completos. Recomendación: sí, exigir una opción de Nivel 3; mantener comentario opcional.
+1. **Servicio requerido:** confirmado. Para citas nuevas, la interfaz y el API deben exigir Nivel 1, Nivel 2 y Nivel 3 completos. El texto libre de comentarios sigue opcional. La columna FK al catálogo admite NULL solo para preservar registros legacy incompletos; el API no permitirá crear una cita nueva sin los tres niveles.
 2. **Horas por sede:** todavía no están mapeadas. Se configurarán en Administración; no inferirlas de `horario`, que es una lista global legacy de 15 minutos.
 3. **Excepciones de datos legacy:** no hay cancelaciones ni modificaciones marcadas en el conjunto activo consultado; cualquier recuperación depende de respaldos externos.
-4. **Corte de IDs:** antes de importar, consultar `MAX(id_lg)` y fijar el contador por encima de ese valor.
+4. **Corte de IDs:** antes de importar, consultar `MAX(id_lg)`, importar los IDs históricos y configurar el siguiente ID por encima del máximo antes de permitir escrituras nuevas. No ejecutar importación y generación automática en paralelo.
+5. **Versión TiDB:** usar una versión donde las llaves foráneas estén efectivamente aplicadas; la documentación de TiDB indica disponibilidad general desde v8.5.0. Confirmar la versión exacta del clúster al crearlo.

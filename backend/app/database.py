@@ -34,18 +34,16 @@ def get_database_settings() -> DatabaseSettings:
 @lru_cache
 def get_engine() -> Engine:
     settings = get_database_settings()
-    missing = [
-        name
-        for name, value in (
-            ("TIDB_HOST", settings.tidb_host),
-            ("TIDB_USER", settings.tidb_user),
-            ("TIDB_PASSWORD", settings.tidb_password),
-        )
-        if not value
-    ]
-    if missing:
+    password = settings.tidb_password
+
+    if (
+        not settings.tidb_host
+        or not settings.tidb_user
+        or password is None
+        or not password.get_secret_value()
+    ):
         raise RuntimeError(
-            "Missing TiDB configuration: " + ", ".join(missing)
+            "Set TIDB_HOST, TIDB_USER, and TIDB_PASSWORD in backend/.env."
         )
 
     connect_args: dict[str, object] = {
@@ -58,7 +56,7 @@ def get_engine() -> Engine:
     database_url = URL.create(
         drivername="mysql+pymysql",
         username=settings.tidb_user,
-        password=settings.tidb_password.get_secret_value(),
+        password=password.get_secret_value(),
         host=settings.tidb_host,
         port=settings.tidb_port,
         database=settings.tidb_database,

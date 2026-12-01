@@ -1,7 +1,7 @@
 # Plan de actualización — Citas de motos v2
 
-**Estado:** alcance funcional y arquitectura acordados; esqueleto técnico iniciado en la rama `feature/v2-foundation`. Fase 1 (diagnóstico y mapeo) completada para las tablas y métricas agregadas disponibles; falta confirmar sedes activas y revisar otros catálogos/valores.  
-**Actualizado:** 2026-11-28
+**Estado:** alcance funcional acordado; base TiDB de desarrollo y catálogo SAP aplicados y verificados; conexión inicial de la API implementada, pendiente de configuración y prueba local.  
+**Actualizado:** 2026-12-01
 
 ## Objetivo
 

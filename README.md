@@ -7,12 +7,13 @@ Nueva aplicación interna para agendamiento de citas de motos.
 - `frontend/`: aplicación web Flutter, desplegable de forma independiente en Firebase Hosting.
 - `backend/`: API Python con FastAPI, desplegable de forma independiente en Google Cloud Run.
 - `docs/PLAN_CITAS_MOTOS_V2.md`: decisiones y alcance acordados.
+- `docs/ESTADO_TI_DB_DEV.md`: estado y pasos de configuración de TiDB.
 
 Aunque viven en un solo repositorio, frontend y API tienen dependencias, configuración y despliegues separados. Esto mantiene el trabajo coordinado y evita duplicar documentación.
 
 ## Estado actual
 
-La rama `feature/v2-foundation` contiene el esqueleto inicial. La conexión con la base de datos, autenticación, agenda, migración y despliegue se incorporarán luego de validar el modelo y los contratos de API.
+La rama `feature/v2-foundation` contiene el esquema y catálogo SAP ya creados y verificados en TiDB de desarrollo. La API tiene la configuración inicial de conexión con TLS y una ruta para comprobar disponibilidad de la base. Autenticación, agenda, búsqueda, migración y despliegue siguen pendientes.
 
 No incluir secretos, contraseñas ni datos reales en este repositorio.
 
@@ -23,14 +24,24 @@ Requiere Python 3.15 o compatible con las dependencias declaradas.
 ```powershell
 cd backend
 py -3.15 -m venv .venv
-.\.venv\Scripts\Activate.ps1
+.\\.venv\\Scripts\\Activate.ps1
 python -m pip install --upgrade pip
 pip install -r requirements.txt
+Copy-Item .env.example .env
+```
+
+Edita `backend/.env` con el host, usuario y contraseña que muestra TiDB Cloud en **Connect**. Descarga el certificado CA desde esa pantalla y coloca su ruta local en `TIDB_CA_PATH`. No compartas ni subas `.env`; está excluido por Git.
+
+Luego inicia la API:
+
+```powershell
 uvicorn app.main:app --reload
 ```
 
-La verificación inicial de disponibilidad queda en `http://127.0.0.1:8000/health`. La documentación interactiva de la API está en `http://127.0.0.1:8000/docs`.
+- `http://127.0.0.1:8000/health` comprueba que la API está activa.
+- `http://127.0.0.1:8000/health/database` comprueba la conexión TLS a TiDB.
+- `http://127.0.0.1:8000/docs` muestra la documentación interactiva.
 
 ## Flutter
 
-Desde la carpeta `frontend`, ejecutar `flutter pub get` y `flutter run -d chrome`. La instalación local de Flutter todavía debe verificarse antes de fijar la versión objetivo del proyecto.
+Desde la carpeta `frontend`, ejecutar `flutter pub get` y `flutter run -d chrome`. Flutter 3.47.0 está instalado localmente; la versión objetivo del proyecto aún debe fijarse.

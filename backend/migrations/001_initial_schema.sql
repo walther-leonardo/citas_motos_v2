@@ -84,8 +84,6 @@ CREATE TABLE branch_schedule_versions (
     branch_id INT UNSIGNED NOT NULL,
     valid_from DATE NOT NULL,
     valid_to DATE NULL,
-    interval_minutes SMALLINT UNSIGNED NOT NULL DEFAULT 20,
-    capacity_per_interval SMALLINT UNSIGNED NOT NULL DEFAULT 2,
     created_by_user_id BIGINT UNSIGNED NULL,
     created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     PRIMARY KEY (id),
@@ -106,6 +104,8 @@ CREATE TABLE branch_schedule_days (
     is_open BOOLEAN NOT NULL DEFAULT FALSE,
     opens_at TIME NULL,
     closes_at TIME NULL,
+    interval_minutes SMALLINT UNSIGNED NOT NULL DEFAULT 20,
+    capacity_per_interval SMALLINT UNSIGNED NOT NULL DEFAULT 2,
     PRIMARY KEY (id),
     UNIQUE KEY uq_schedule_version_weekday (schedule_version_id, weekday),
     CONSTRAINT fk_schedule_days_version
@@ -255,22 +255,22 @@ CREATE TABLE api_clients (
 
 -- Datos base acordados. Los horarios se configuran desde Administración;
 -- no se inventan horas de apertura/cierre por sede.
-INSERT IGNORE INTO roles (id, name, description) VALUES
-    (1, 'operator', 'Agendar y gestionar citas'),
-    (2, 'supervisor', 'Administrar horarios, catálogo y exportaciones autorizadas'),
-    (3, 'superadmin', 'Administrar usuarios y consultar costos');
+INSERT IGNORE INTO roles (name, description) VALUES
+    ('operator', 'Agendar y gestionar citas'),
+    ('supervisor', 'Administrar horarios, catálogo y exportaciones autorizadas'),
+    ('superadmin', 'Administrar usuarios y consultar costos');
 
-INSERT IGNORE INTO branches (id, code, name, timezone_name, is_active) VALUES
-    (1, 'PAN', 'Panama', 'America/Lima', TRUE),
-    (2, 'SM', 'San Miguel', 'America/Lima', TRUE),
-    (3, 'SM_MML', 'SM MML', 'America/Lima', TRUE),
-    (4, 'SUR', 'Surquillo', 'America/Lima', TRUE);
+INSERT IGNORE INTO branches (code, name, timezone_name, is_active) VALUES
+    ('PAN', 'Panama', 'America/Lima', TRUE),
+    ('SM', 'San Miguel', 'America/Lima', TRUE),
+    ('SM_MML', 'SM MML', 'America/Lima', TRUE),
+    ('SUR', 'Surquillo', 'America/Lima', TRUE);
 
-INSERT IGNORE INTO service_level_1 (id, name, sort_order, is_active) VALUES
-    (1, 'Mecánica', 1, TRUE),
-    (2, 'B&P', 2, TRUE),
-    (3, 'Otros', 3, TRUE),
-    (4, 'PDI', 4, TRUE);
+INSERT IGNORE INTO service_level_1 (name, sort_order, is_active) VALUES
+    ('Mecánica', 1, TRUE),
+    ('B&P', 2, TRUE),
+    ('Otros', 3, TRUE),
+    ('PDI', 4, TRUE);
 
 -- Regla de servicio obligatorio en nuevas citas:
 -- El API debe validar que service_level_3_id y los tres snapshots estén presentes,

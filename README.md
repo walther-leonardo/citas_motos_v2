@@ -25,10 +25,10 @@ Desde la raíz del repositorio, crea el entorno virtual:
 
 \`\`\`powershell
 py -m venv .venv
-.\\.venv\\Scripts\\Activate.ps1
+./.venv/Scripts/Activate.ps1
 python -m pip install --upgrade pip
-python -m pip install -r backend\\requirements.txt
-Copy-Item backend\\.env.example backend\\.env
+python -m pip install -r backend/requirements.txt
+Copy-Item backend/.env.example backend/.env
 \`\`\`
 
 Edita \`backend/.env\` con el host, usuario y contraseña que muestra TiDB Cloud en **Connect**. Descarga el certificado CA desde esa pantalla y coloca su ruta local en \`TIDB_CA_PATH\`. No compartas ni subas \`backend/.env\`; está excluido por Git.

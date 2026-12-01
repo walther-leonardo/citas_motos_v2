@@ -21,7 +21,7 @@ Las conexiones públicas deben usar TLS. La aplicación Flutter no se conectará
 - Regla de red amplia confirmada por el propietario.
 - El esquema inicial `001_initial_schema.sql` se ejecutó en la instancia de desarrollo.
 - La carga `002_seed_service_catalog.sql` terminó correctamente; TiDB reportó 140 filas afectadas en la inserción de Nivel 3.
-- Conteos verificados: 4 roles? No: `roles=3`; `branches=4`; `service_level_1=4`; `service_level_2=17`; `service_level_3=140`; `foreign keys=19`.
+- Conteos verificados: 3 roles, 4 sedes, 4 registros en Nivel 1, 17 en Nivel 2, 140 en Nivel 3 y 19 llaves foráneas.
 - Aún no se ha importado historial.
 - No se han registrado credenciales, contraseñas, cadenas de conexión ni certificado en el repositorio.
 

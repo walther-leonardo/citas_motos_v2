@@ -35,23 +35,20 @@ def get_database_settings() -> DatabaseSettings:
 def get_engine() -> Engine:
     settings = get_database_settings()
     password = settings.tidb_password
+    ca_path = settings.tidb_ca_path
 
     if (
         not settings.tidb_host
         or not settings.tidb_user
         or password is None
         or not password.get_secret_value()
+        or ca_path is None
+        or not ca_path.is_file()
     ):
         raise RuntimeError(
-            "Set TIDB_HOST, TIDB_USER, and TIDB_PASSWORD in backend/.env."
+            "Set TIDB_HOST, TIDB_USER, TIDB_PASSWORD, and a valid "
+            "TIDB_CA_PATH in backend/.env."
         )
-
-    connect_args: dict[str, object] = {
-        "ssl_verify_cert": True,
-        "ssl_verify_identity": True,
-    }
-    if settings.tidb_ca_path:
-        connect_args["ssl_ca"] = str(settings.tidb_ca_path)
 
     database_url = URL.create(
         drivername="mysql+pymysql",
@@ -64,7 +61,11 @@ def get_engine() -> Engine:
 
     return create_engine(
         database_url,
-        connect_args=connect_args,
+        connect_args={
+            "ssl_verify_cert": True,
+            "ssl_verify_identity": True,
+            "ssl_ca": str(ca_path),
+        },
         pool_pre_ping=True,
         pool_recycle=300,
     )

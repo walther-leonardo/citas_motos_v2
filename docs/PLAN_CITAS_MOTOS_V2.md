@@ -141,7 +141,7 @@ La pantalla interna de superadministrador será de consulta. El monto, alertas y
 ## Fases
 
 1. **Diagnóstico y mapeo (principal completado):** se revisaron DDL, muestras anonimizadas y conteos agregados. Se confirmó el enlace uno a uno de las 82,994 citas con el planner más una fila calendario huérfana; se identificaron cuatro sedes usadas en citas, aunque el catálogo legacy solo enumera dos; se confirmó el horario legacy global de 15 minutos y la necesidad operativa actual de 20. Las cuatro sedes (Panama, San Miguel, SM MML y Surquillo) quedaron confirmadas como activas. El campo `Nveh` es heterogéneo y no se mapeará como tipo de vehículo.
-2. **Diseño (en curso):** borrador de modelo relacional en `docs/ESQUEMA_BASE_DATOS_V2.md`; cerrar nulabilidad de niveles de servicio, DDL MySQL/TiDB y contratos API.
+2. **Diseño (en curso):** modelo relacional en `docs/ESQUEMA_BASE_DATOS_V2.md` y DDL inicial en `backend/migrations/001_initial_schema.sql`. Los tres niveles SAP son obligatorios en citas nuevas; el API validará la jerarquía completa. Pendientes: cargar catálogo completo, confirmar horarios de apertura/cierre y cerrar contratos API.
 3. **MVP:** API, login, catálogo, disponibilidad, reserva temporal y validación final, agenda, búsqueda, planner y administración.
 4. **Migración:** importar historial disponible de citas; revisar conteos, IDs, estados, servicios históricos y datos no migrados.
 5. **Piloto y corte:** validar con teleoperadoras, migrar cambios finales, activar v2 y luego retirar Azure.

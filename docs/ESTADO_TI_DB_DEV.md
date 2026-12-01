@@ -19,17 +19,17 @@ Las conexiones públicas deben usar TLS. La aplicación Flutter no se conectará
 - Instancia creada y visible en TiDB Cloud.
 - Versión 8.5.3 serverless confirmada desde SQL Editor; cumple el mínimo de versión previsto para las llaves foráneas.
 - Regla de red amplia confirmada por el propietario.
-- El esquema inicial `001_initial_schema.sql` se ejecutó en la instancia de desarrollo; las tablas aparecen en el esquema `citas_motos_v2`.
+- El esquema inicial `001_initial_schema.sql` se ejecutó en la instancia de desarrollo.
 - La carga `002_seed_service_catalog.sql` terminó correctamente; TiDB reportó 140 filas afectadas en la inserción de Nivel 3.
-- Conteos finales de niveles, sedes, roles y llaves foráneas aún pendientes de verificación.
+- Conteos verificados: 4 roles? No: `roles=3`; `branches=4`; `service_level_1=4`; `service_level_2=17`; `service_level_3=140`; `foreign keys=19`.
 - Aún no se ha importado historial.
 - No se han registrado credenciales, contraseñas, cadenas de conexión ni certificado en el repositorio.
 
 ## Siguientes pasos
 
-1. Verificar niveles, sedes y llaves foráneas en TiDB.
-2. Confirmar la conexión TLS desde un cliente local o la API.
-3. Configurar la API para conectarse usando secretos fuera del repositorio.
+1. Implementar la conexión de la API con SQLAlchemy y TLS, cargando secretos desde variables de entorno.
+2. Confirmar la conexión de la API a TiDB desde el equipo local.
+3. Empezar endpoints de catálogo, disponibilidad y gestión de citas.
 4. Mantener esta instancia como desarrollo; hacer la migración histórica cuando el proceso de importación esté listo.
 
 La regla pública amplia facilita el acceso desde IPs cambiantes, pero hace que el endpoint sea alcanzable desde Internet. El control de acceso de base sigue dependiendo de credenciales y TLS; por ello, las credenciales deben permanecer únicamente en el backend y en un almacén local/de despliegue apropiado.

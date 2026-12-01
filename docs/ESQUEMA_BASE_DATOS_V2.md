@@ -20,8 +20,8 @@ El planner consultará las citas vigentes y la configuración horaria de la sede
 | `service_level_1` | Nivel 1 del catálogo SAP | Padre de Nivel 2 |
 | `service_level_2` | Nivel 2 del catálogo SAP | FK a Nivel 1; padre de Nivel 3 |
 | `service_level_3` | Nivel 3 del catálogo SAP | FK a Nivel 2; seleccionado por una cita nueva |
-| `branch_schedule_versions` | Configuración por sede y vigencia: intervalo y cupos por tramo | FK a sede; padre de días laborables |
-| `branch_schedule_days` | Horario de cada día de semana dentro de una versión: abierto/cerrado e inicio/fin | FK a versión; lunes a viernes se guardan como cinco días con el mismo horario |
+| `branch_schedule_versions` | Configuración por sede y vigencia | FK a sede; padre de días laborables |
+| `branch_schedule_days` | Horario, intervalo y capacidad de cada día de semana dentro de una versión | FK a versión; lunes a viernes se guardan como cinco días con la misma configuración y sábado puede diferir |
 | `branch_date_closures` | Cierre excepcional de una sede en una fecha concreta, con motivo opcional | FK a sede |
 | `slot_holds` | Retención temporal de un cupo: sede, fecha, hora, vencimiento y usuario | FK a sede y usuario; vence a los 5 minutos |
 | `appointments` | Cita, snapshots de contacto/vehículo/servicio, estado, ID y relación de reprogramación | FK a sede, catálogo Nivel 3, usuarios y a sí misma para reprogramación |
@@ -48,13 +48,7 @@ Los metadatos de auditoría se guardarán como fecha/hora con zona UTC; la fecha
 
 ## Capacidad, cupos y hold de cinco minutos
 
-`branch_schedule_versions` define, por sede y fecha de vigencia:
-
-- intervalo permitido: 15, 20 o 30 minutos;
-- capacidad por intervalo (inicialmente 2);
-- versión vigente y fecha de inicio/fin.
-
-`branch_schedule_days` define lunes a domingo con hora inicial y final; domingo inicia cerrado. En la primera carga de v2 se configura el intervalo vigente de 20 minutos. Los horarios iniciales de apertura y cierre de cada sede se cargarán cuando el negocio los confirme o administre en la pantalla.
+`branch_schedule_versions` define por sede las fechas de vigencia de una configuración. `branch_schedule_days` define para cada día si abre, la hora inicial/final, el intervalo permitido (15, 20 o 30 minutos) y la capacidad por intervalo (inicialmente 2). Lunes a viernes se administran como una configuración común en la pantalla, sábado por separado y domingo inicia cerrado. Esto permite que el sábado tenga un intervalo o capacidad distinta si el negocio lo requiere. En la primera carga de v2 se configura 20 minutos. Los horarios iniciales de apertura/cierre de cada sede se cargarán cuando el negocio los confirme o administre en la pantalla.
 
 Al elegir una hora, el API crea una fila de `slot_holds` que vence en cinco minutos. Al guardar, en una sola transacción verifica de nuevo la capacidad, confirma la cita y consume el hold. Al cancelar se conserva la cita, pero deja de consumir capacidad. Una reprogramación conserva la cita anterior, crea otra con ID nuevo y mueve la ocupación de forma transaccional.
 
@@ -104,4 +98,5 @@ La importación debe emitir un reporte de excepciones. La fila calendario huérf
 2. **Horas por sede:** todavía no están mapeadas. Se configurarán en Administración; no inferirlas de `horario`, que es una lista global legacy de 15 minutos.
 3. **Excepciones de datos legacy:** no hay cancelaciones ni modificaciones marcadas en el conjunto activo consultado; cualquier recuperación depende de respaldos externos.
 4. **Corte de IDs:** antes de importar, consultar `MAX(id_lg)`, importar los IDs históricos y configurar el siguiente ID por encima del máximo antes de permitir escrituras nuevas. No ejecutar importación y generación automática en paralelo.
-5. **Versión TiDB:** usar una versión donde las llaves foráneas estén efectivamente aplicadas; la documentación de TiDB indica disponibilidad general desde v8.5.0. Confirmar la versión exacta del clúster al crearlo.
+5. **Versión TiDB:** usar una versión donde las llaves foráneas estén efectivamente aplicadas; la documentación oficial indica disponibilidad general desde v8.5.0. Confirmar la versión exacta del clúster al crearlo.
+6. **Carga de IDs:** importar el historial antes de habilitar nuevas citas y fijar el contador AUTO_INCREMENT por encima del mayor `id_lg`; TiDB recomienda evitar inserciones explícitas y generación automática concurrentes en el mismo campo.

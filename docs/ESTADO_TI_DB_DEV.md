@@ -27,8 +27,8 @@ Las conexiones públicas deben usar TLS. La aplicación Flutter no se conectará
 
 ## Siguientes pasos
 
-1. Implementar la conexión de la API con SQLAlchemy y TLS, cargando secretos desde variables de entorno.
-2. Confirmar la conexión de la API a TiDB desde el equipo local.
+1. Crear `backend/.env` local con parámetros de TiDB y ruta al certificado CA; no compartirlo ni subirlo a GitHub.
+2. Confirmar la conexión de la API a TiDB desde el equipo local mediante `/health/database`.
 3. Empezar endpoints de catálogo, disponibilidad y gestión de citas.
 4. Mantener esta instancia como desarrollo; hacer la migración histórica cuando el proceso de importación esté listo.
 

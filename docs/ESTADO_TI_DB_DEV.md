@@ -3,6 +3,7 @@
 **Actualizado:** 2026-12-01  
 **Instancia:** `citas-motos-dev`  
 **Plan y compatibilidad:** TiDB Cloud Starter, MySQL Compatible  
+**Versión confirmada:** `8.0.11-TiDB-v8.5.3-serverless`  
 **Proyecto:** `citas-motos-v2`  
 **Proveedor/región:** AWS, Oregon (`us-west-2`)  
 **Límite mensual configurado:** US$5
@@ -16,13 +17,14 @@ Las conexiones públicas deben usar TLS. La aplicación Flutter no se conectará
 ## Estado
 
 - Instancia creada y visible en TiDB Cloud.
+- Versión 8.5.3 serverless confirmada desde SQL Editor; cumple el mínimo de versión previsto para las llaves foráneas.
 - Regla de red amplia confirmada por el propietario.
 - Aún no se han aplicado las migraciones ni importado historial.
 - No se han registrado credenciales, contraseñas, cadenas de conexión ni certificado en el repositorio.
 
 ## Siguientes pasos
 
-1. Confirmar versión del clúster y conexión TLS desde un cliente local.
+1. Confirmar la conexión TLS desde un cliente local o la API.
 2. Crear/verificar el esquema inicial con `backend/migrations/001_initial_schema.sql`.
 3. Cargar el catálogo aprobado con `backend/migrations/002_seed_service_catalog.sql`.
 4. Verificar llaves foráneas, sedes y los 140 servicios de Nivel 3.

@@ -1,6 +1,6 @@
 # Propuesta de esquema relacional — Citas Motos v2
 
-**Estado:** propuesta confirmada funcionalmente; los tres niveles SAP son obligatorios en citas nuevas. DDL inicial preparado en `backend/migrations/001_initial_schema.sql`.  
+**Estado:** propuesta confirmada funcionalmente; los tres niveles SAP son obligatorios en citas nuevas. DDL inicial preparado en `backend/migrations/001_initial_schema.sql`; carga del catálogo aprobada en `backend/migrations/002_seed_service_catalog.sql`.  
 **Motor objetivo:** TiDB Cloud compatible con MySQL.  
 **Uso previsto:** aplicación interna, aproximadamente 20 usuarios y hasta 1,000 operaciones diarias.
 
@@ -74,6 +74,10 @@ No se relacionará una cita legacy con un usuario nuevo por similitud de nombre.
 - Call center: consulta paginada de solo lectura con rangos independientes de `created_date` y `scheduled_date`; incluir canceladas y reprogramadas.
 - Exportación Excel: filtros independientes, autorizada por rol y permiso individual.
 - Administración: usuarios, catálogo SAP, horarios, cupos y cierres excepcionales.
+
+## Catálogo inicial aprobado
+
+El archivo `nivel de servicio completo.xlsx` contiene 140 combinaciones completas y sin duplicados. El primer nivel aparece en este orden: Mecánica, B&P, Otros y PDI. La migración `002_seed_service_catalog.sql` carga los tres niveles, conserva el orden de opciones por padre y permite repetir la carga sin crear duplicados. Incluye los tres servicios especiales de Mecánica.
 
 ## Mapeo desde PostgreSQL
 

@@ -4,7 +4,7 @@ from typing import Any
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import text
 
@@ -109,6 +109,41 @@ class AppointmentCancellationResponse(BaseModel):
     status: str
     cancelled_at: datetime
     cancellation_reason: str | None
+
+
+
+class AppointmentSearchItem(BaseModel):
+    id: int
+    branch_id: int
+    branch_name: str
+    scheduled_date: date
+    scheduled_time: time
+    status: str
+    plate: str
+    customer_name: str
+    document_number: str | None
+    phone: str
+    vehicle_model: str | None
+    vehicle_type: str | None
+    service_level_1_snapshot: str | None
+    service_level_2_snapshot: str | None
+    service_level_3_snapshot: str | None
+    comments: str | None
+    created_date: date
+    created_time: time | None
+    created_by_user_id: int | None
+    legacy_created_by_name: str | None
+    cancelled_at: datetime | None
+    cancellation_reason: str | None
+    rescheduled_from_appointment_id: int | None
+
+
+class AppointmentSearchResponse(BaseModel):
+    items: list[AppointmentSearchItem]
+    total: int
+    limit: int
+    offset: int
+    has_more: bool
 
 
 def _to_time(value: str | time | None) -> time | None:
@@ -707,4 +742,84 @@ def create_appointment(
         "scheduled_time": _to_time(appointment["scheduled_time"]),
         "created_time": _to_time(appointment["created_time"]),
         "created_by_user_id": int(appointment["created_by_user_id"]),
+    }
+
+
+
+@router.get("/search", response_model=AppointmentSearchResponse)
+def search_appointments(
+    query: str = Query(min_length=2, max_length=180),
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+) -> dict[str, Any]:
+    search_text = query.strip()
+    if len(search_text) < 2:
+        raise HTTPException(status_code=422, detail="Search text must contain at least 2 characters.")
+
+    escaped_text = search_text.replace("!", "!!").replace("%", "!%").replace("_", "!_")
+    pattern = f"%{escaped_text}%"
+
+    where_clause = """
+        (
+            LOWER(COALESCE(plate, '')) LIKE LOWER(:pattern) ESCAPE '!'
+            OR LOWER(COALESCE(customer_name, '')) LIKE LOWER(:pattern) ESCAPE '!'
+            OR LOWER(COALESCE(document_number, '')) LIKE LOWER(:pattern) ESCAPE '!'
+            OR LOWER(COALESCE(phone, '')) LIKE LOWER(:pattern) ESCAPE '!'
+        )
+    """
+
+    with get_engine().connect() as connection:
+        total = connection.execute(
+            text(f"SELECT COUNT(*) FROM appointments WHERE {where_clause}"),
+            {"pattern": pattern},
+        ).scalar_one()
+
+        rows = connection.execute(
+            text(
+                f"""
+                SELECT a.id, a.branch_id, b.name AS branch_name,
+                       a.scheduled_date, CAST(a.scheduled_time AS CHAR) AS scheduled_time,
+                       a.status, a.plate, a.customer_name, a.document_number, a.phone,
+                       a.vehicle_model, a.vehicle_type,
+                       a.service_level_1_snapshot, a.service_level_2_snapshot,
+                       a.service_level_3_snapshot, a.comments, a.created_date,
+                       CAST(a.created_time AS CHAR) AS created_time,
+                       a.created_by_user_id, a.legacy_created_by_name,
+                       a.cancelled_at, a.cancellation_reason,
+                       a.rescheduled_from_appointment_id
+                FROM appointments AS a
+                JOIN branches AS b ON b.id = a.branch_id
+                WHERE
+                    (
+                        LOWER(COALESCE(a.plate, '')) LIKE LOWER(:pattern) ESCAPE '!'
+                        OR LOWER(COALESCE(a.customer_name, '')) LIKE LOWER(:pattern) ESCAPE '!'
+                        OR LOWER(COALESCE(a.document_number, '')) LIKE LOWER(:pattern) ESCAPE '!'
+                        OR LOWER(COALESCE(a.phone, '')) LIKE LOWER(:pattern) ESCAPE '!'
+                    )
+                ORDER BY a.created_date DESC, a.id DESC
+                LIMIT :limit OFFSET :offset
+                """
+            ),
+            {"pattern": pattern, "limit": limit, "offset": offset},
+        ).mappings().all()
+
+    items = []
+    for row in rows:
+        item = dict(row)
+        item["id"] = int(item["id"])
+        item["branch_id"] = int(item["branch_id"])
+        item["scheduled_time"] = _to_time(item["scheduled_time"])
+        item["created_time"] = _to_time(item["created_time"])
+        if item["created_by_user_id"] is not None:
+            item["created_by_user_id"] = int(item["created_by_user_id"])
+        if item["rescheduled_from_appointment_id"] is not None:
+            item["rescheduled_from_appointment_id"] = int(item["rescheduled_from_appointment_id"])
+        items.append(item)
+
+    return {
+        "items": items,
+        "total": int(total),
+        "limit": limit,
+        "offset": offset,
+        "has_more": offset + len(items) < int(total),
     }

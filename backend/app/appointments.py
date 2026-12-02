@@ -84,13 +84,17 @@ class AppointmentResponse(BaseModel):
     phone: str
     vehicle_model: str | None
     vehicle_type: str | None
-    service_level_1_snapshot: str
-    service_level_2_snapshot: str
-    service_level_3_snapshot: str
+    service_level_1_snapshot: str | None
+    service_level_2_snapshot: str | None
+    service_level_3_snapshot: str | None
     comments: str | None
     created_date: date
     created_time: time
     created_by_user_id: int
+
+
+class AppointmentRescheduleRequest(BaseModel):
+    hold_id: UUID
 
 
 class AppointmentCancellationRequest(BaseModel):
@@ -822,4 +826,297 @@ def search_appointments(
         "limit": limit,
         "offset": offset,
         "has_more": offset + len(items) < int(total),
+    }
+
+
+@router.post(
+    "/{appointment_id}/reschedule",
+    response_model=AppointmentResponse,
+    status_code=201,
+)
+def reschedule_appointment(
+    appointment_id: int,
+    payload: AppointmentRescheduleRequest,
+    user: dict[str, Any] = Depends(get_authenticated_user),
+) -> dict[str, Any]:
+    now = datetime.now(LIMA_TIMEZONE)
+    hold_id = str(payload.hold_id)
+
+    with get_engine().begin() as connection:
+        hold = connection.execute(
+            text(
+                """
+                SELECT id, branch_id, scheduled_date,
+                       CAST(scheduled_time AS CHAR) AS scheduled_time
+                FROM slot_holds
+                WHERE id = :hold_id
+                  AND created_by_user_id = :user_id
+                  AND expires_at > CURRENT_TIMESTAMP(6)
+                FOR UPDATE
+                """
+            ),
+            {"hold_id": hold_id, "user_id": user["id"]},
+        ).mappings().first()
+        if hold is None:
+            raise HTTPException(
+                status_code=409,
+                detail="The temporary reservation expired or is no longer available.",
+            )
+
+        original_branch_id = connection.execute(
+            text(
+                "SELECT branch_id FROM appointments WHERE id = :appointment_id"
+            ),
+            {"appointment_id": appointment_id},
+        ).scalar_one_or_none()
+        if original_branch_id is None:
+            raise HTTPException(status_code=404, detail="Appointment not found.")
+
+        target_branch_id = int(hold["branch_id"])
+        original_branch_id = int(original_branch_id)
+        for branch_id in sorted({original_branch_id, target_branch_id}):
+            branch = connection.execute(
+                text(
+                    """
+                    SELECT id, is_active
+                    FROM branches
+                    WHERE id = :branch_id
+                    FOR UPDATE
+                    """
+                ),
+                {"branch_id": branch_id},
+            ).mappings().first()
+            if branch is None:
+                raise HTTPException(status_code=404, detail="Branch not found.")
+            if branch_id == target_branch_id and not branch["is_active"]:
+                raise HTTPException(status_code=404, detail="Active destination branch not found.")
+
+        original = connection.execute(
+            text(
+                """
+                SELECT id, branch_id, scheduled_date,
+                       CAST(scheduled_time AS CHAR) AS scheduled_time,
+                       status, plate, customer_name, document_number, phone, email,
+                       vehicle_model, vehicle_type, legacy_nveh, service_level_3_id,
+                       service_level_1_snapshot, service_level_2_snapshot,
+                       service_level_3_snapshot, comments, legacy_created_by_name
+                FROM appointments
+                WHERE id = :appointment_id
+                FOR UPDATE
+                """
+            ),
+            {"appointment_id": appointment_id},
+        ).mappings().first()
+        if original is None:
+            raise HTTPException(status_code=404, detail="Appointment not found.")
+        if int(original["branch_id"]) != original_branch_id:
+            raise HTTPException(
+                status_code=409,
+                detail="The appointment changed while it was being rescheduled. Try again.",
+            )
+        if original["status"] != BOOKED_STATUS:
+            raise HTTPException(
+                status_code=409,
+                detail="Only scheduled appointments can be rescheduled.",
+            )
+
+        hold_is_valid = connection.execute(
+            text(
+                """
+                SELECT expires_at > CURRENT_TIMESTAMP(6)
+                FROM slot_holds
+                WHERE id = :hold_id
+                """
+            ),
+            {"hold_id": hold_id},
+        ).scalar_one()
+        if not hold_is_valid:
+            raise HTTPException(
+                status_code=409,
+                detail="The temporary reservation expired. Select the time again.",
+            )
+
+        scheduled_date = hold["scheduled_date"]
+        scheduled_time = _to_time(hold["scheduled_time"])
+        if scheduled_time is None:
+            raise HTTPException(status_code=409, detail="The temporary reservation is invalid.")
+        _validate_booking_date(scheduled_date)
+
+        original_time = _to_time(original["scheduled_time"])
+        if (
+            original_branch_id == target_branch_id
+            and original["scheduled_date"] == scheduled_date
+            and original_time == scheduled_time
+        ):
+            raise HTTPException(
+                status_code=422,
+                detail="Choose a different date, time, or branch to reschedule.",
+            )
+
+        schedule = _load_schedule_day(connection, target_branch_id, scheduled_date)
+        end_time = _validate_slot(scheduled_date, scheduled_time, schedule)
+        booked, other_holds = _count_occupancy(
+            connection,
+            target_branch_id,
+            scheduled_date,
+            scheduled_time,
+            end_time,
+            excluded_hold_id=hold_id,
+        )
+        if booked + other_holds >= schedule["capacity"]:
+            raise HTTPException(
+                status_code=409,
+                detail="The time slot filled up. Select another available time.",
+            )
+
+        insert_result = connection.execute(
+            text(
+                """
+                INSERT INTO appointments (
+                    branch_id, scheduled_date, scheduled_time, status,
+                    plate, customer_name, document_number, phone, email,
+                    vehicle_model, vehicle_type, legacy_nveh, service_level_3_id,
+                    service_level_1_snapshot, service_level_2_snapshot,
+                    service_level_3_snapshot, comments,
+                    created_date, created_time, created_by_user_id,
+                    legacy_created_by_name, rescheduled_from_appointment_id
+                )
+                VALUES (
+                    :branch_id, :scheduled_date, :scheduled_time, :status,
+                    :plate, :customer_name, :document_number, :phone, :email,
+                    :vehicle_model, :vehicle_type, :legacy_nveh, :service_level_3_id,
+                    :service_level_1_snapshot, :service_level_2_snapshot,
+                    :service_level_3_snapshot, :comments,
+                    :created_date, :created_time, :created_by_user_id,
+                    NULL, :rescheduled_from_appointment_id
+                )
+                """
+            ),
+            {
+                "branch_id": target_branch_id,
+                "scheduled_date": scheduled_date,
+                "scheduled_time": scheduled_time,
+                "status": BOOKED_STATUS,
+                "plate": original["plate"],
+                "customer_name": original["customer_name"],
+                "document_number": original["document_number"],
+                "phone": original["phone"],
+                "email": original["email"],
+                "vehicle_model": original["vehicle_model"],
+                "vehicle_type": original["vehicle_type"],
+                "legacy_nveh": original["legacy_nveh"],
+                "service_level_3_id": original["service_level_3_id"],
+                "service_level_1_snapshot": original["service_level_1_snapshot"],
+                "service_level_2_snapshot": original["service_level_2_snapshot"],
+                "service_level_3_snapshot": original["service_level_3_snapshot"],
+                "comments": original["comments"],
+                "created_date": now.date(),
+                "created_time": now.time().replace(tzinfo=None),
+                "created_by_user_id": user["id"],
+                "rescheduled_from_appointment_id": appointment_id,
+            },
+        )
+        new_appointment_id = int(insert_result.lastrowid)
+
+        previous_values = {
+            "status": BOOKED_STATUS,
+            "branch_id": original_branch_id,
+            "scheduled_date": original["scheduled_date"].isoformat(),
+            "scheduled_time": original_time.isoformat() if original_time else None,
+        }
+        new_values = {
+            "status": "rescheduled",
+            "rescheduled_to_appointment_id": new_appointment_id,
+            "branch_id": target_branch_id,
+            "scheduled_date": scheduled_date.isoformat(),
+            "scheduled_time": scheduled_time.isoformat(),
+        }
+
+        connection.execute(
+            text(
+                """
+                UPDATE appointments
+                SET status = 'rescheduled',
+                    updated_at = CURRENT_TIMESTAMP(6),
+                    updated_by_user_id = :user_id
+                WHERE id = :appointment_id
+                """
+            ),
+            {"user_id": user["id"], "appointment_id": appointment_id},
+        )
+        connection.execute(
+            text(
+                """
+                INSERT INTO appointment_audit (
+                    appointment_id, actor_user_id, action_type,
+                    previous_values, new_values
+                )
+                VALUES (
+                    :appointment_id, :actor_user_id, 'rescheduled',
+                    :previous_values, :new_values
+                )
+                """
+            ),
+            {
+                "appointment_id": appointment_id,
+                "actor_user_id": user["id"],
+                "previous_values": json.dumps(previous_values),
+                "new_values": json.dumps(new_values),
+            },
+        )
+        connection.execute(
+            text(
+                """
+                INSERT INTO appointment_audit (
+                    appointment_id, actor_user_id, action_type,
+                    previous_values, new_values
+                )
+                VALUES (
+                    :appointment_id, :actor_user_id, 'rescheduled',
+                    NULL, :new_values
+                )
+                """
+            ),
+            {
+                "appointment_id": new_appointment_id,
+                "actor_user_id": user["id"],
+                "new_values": json.dumps(
+                    {
+                        **new_values,
+                        "status": BOOKED_STATUS,
+                        "rescheduled_from_appointment_id": appointment_id,
+                    }
+                ),
+            },
+        )
+        connection.execute(
+            text("DELETE FROM slot_holds WHERE id = :hold_id"),
+            {"hold_id": hold_id},
+        )
+
+        appointment = connection.execute(
+            text(
+                """
+                SELECT id, branch_id, scheduled_date,
+                       CAST(scheduled_time AS CHAR) AS scheduled_time,
+                       status, plate, customer_name, document_number, phone,
+                       vehicle_model, vehicle_type,
+                       service_level_1_snapshot, service_level_2_snapshot,
+                       service_level_3_snapshot, comments, created_date,
+                       CAST(created_time AS CHAR) AS created_time,
+                       created_by_user_id
+                FROM appointments
+                WHERE id = :appointment_id
+                """
+            ),
+            {"appointment_id": new_appointment_id},
+        ).mappings().one()
+
+    return {
+        **dict(appointment),
+        "id": int(appointment["id"]),
+        "branch_id": int(appointment["branch_id"]),
+        "scheduled_time": _to_time(appointment["scheduled_time"]),
+        "created_time": _to_time(appointment["created_time"]),
+        "created_by_user_id": int(appointment["created_by_user_id"]),
     }

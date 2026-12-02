@@ -25,10 +25,10 @@ Las conexiones públicas deben usar TLS. La aplicación Flutter no se conectará
 - Aún no se ha importado historial.
 - La API se conectó desde el equipo local con TLS; `/health/database` devolvió `connected`.
 - Los endpoints de sedes y catálogo SAP se sincronizaron y verificaron localmente en Swagger; las cuatro sedes y los niveles SAP responden correctamente.
-- `GET /api/v1/availability` se sincronizó y respondió HTTP 409 para una sede sin horario configurado, resultado esperado.
+- `GET /api/v1/availability` primero respondió HTTP 409 sin horario y luego HTTP 200 con el horario configurado: intervalo de 20 minutos y dos espacios por tramo.
 - El login `POST /api/v1/auth/token` respondió HTTP 200 localmente.
 - La rama incluye autenticación, roles, cambio de clave y administración de usuarios.
-- También incluye horarios versionados por sede (L-V igual, sábado independiente, domingo cerrado), intervalos, cupos y cierres puntuales. Estas rutas administrativas todavía no se han sincronizado ni validado localmente.
+- La rama añade holds de cinco minutos, creación transaccional de citas y cancelación con auditoría; falta sincronizar y validar estos endpoints en Swagger.
 - No se han registrado credenciales, contraseñas, cadenas de conexión ni certificado en el repositorio.
 
 ## Siguientes pasos

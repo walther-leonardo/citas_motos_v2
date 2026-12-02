@@ -1,6 +1,6 @@
 # Plan de actualización — Citas de motos v2
 
-**Estado:** base TiDB y catálogo SAP verificados; conexión API–TiDB comprobada localmente; endpoints de lectura para sedes y servicios implementados en `feature/v2-foundation`, pendientes de verificación en la copia local.  
+**Estado:** base TiDB, conexión API–TiDB y endpoints de sedes/catálogo verificados localmente. Endpoint de disponibilidad implementado en `feature/v2-foundation`; falta sincronizarlo y validarlo en la copia local.  
 **Actualizado:** 2026-12-02
 
 ## Objetivo
@@ -142,7 +142,7 @@ La pantalla interna de superadministrador será de consulta. El monto, alertas y
 
 1. **Diagnóstico y mapeo (completado):** se revisaron DDL, muestras anonimizadas y conteos agregados. Se confirmó el enlace uno a uno de las 82,994 citas con el planner más una fila calendario huérfana; se identificaron cuatro sedes usadas en citas, aunque el catálogo legacy solo enumera dos; se confirmó el horario legacy global de 15 minutos y la necesidad operativa actual de 20. Las cuatro sedes (Panama, San Miguel, SM MML y Surquillo) quedaron confirmadas como activas. El campo `Nveh` es heterogéneo y no se mapeará como tipo de vehículo.
 2. **Diseño y base de desarrollo (completados para el esquema inicial):** modelo relacional en `docs/ESQUEMA_BASE_DATOS_V2.md`; DDL y catálogo SAP aplicados en TiDB Starter de desarrollo. Verificados: cuatro sedes, tres roles, 4/17/140 elementos de catálogo y 19 llaves foráneas. Las citas nuevas requerirán los tres niveles SAP. Pendiente confirmar horarios de apertura/cierre por sede.
-3. **API y MVP (en curso):** conexión SQLAlchemy/TLS a TiDB comprobada localmente. Implementados en la rama endpoints de lectura de sedes y catálogo SAP; falta sincronizarlos y verificarlos en la copia local. Pendientes: autenticación y roles, disponibilidad, reserva temporal y reconfirmación, citas, búsqueda, historial, planner y administración.
+3. **API y MVP (en curso):** conexión SQLAlchemy/TLS a TiDB comprobada localmente. Implementados y verificados localmente los endpoints de lectura de sedes y catálogo SAP. Implementado en la rama el endpoint de disponibilidad según configuración por sede, con cierres puntuales, capacidad, citas ocupadas y reservas temporales; falta sincronizarlo y validarlo localmente. Pendientes: configuración administrativa de horarios, autenticación y roles, creación/consumo transaccional de reservas, reconfirmación, citas, búsqueda, historial, planner y administración.
 4. **Web Flutter:** construir el flujo de agenda, planner, búsqueda/historial y pantallas administrativas conectados a la API.
 5. **Migración:** importar el historial disponible de citas; revisar conteos, IDs, estados, servicios históricos y datos no migrados.
 6. **Piloto, corte y operación:** validar con teleoperadoras, migrar cambios finales, activar v2 y retirar Azure después de validar; configurar alertas de gasto y documentar respaldos, restauración y soporte.

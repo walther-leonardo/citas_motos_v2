@@ -13,7 +13,7 @@ Aunque viven en un solo repositorio, frontend y API tienen dependencias, configu
 
 ## Estado actual
 
-El esquema y el catálogo SAP están creados y verificados en TiDB de desarrollo. La API ya se conectó a TiDB por TLS desde el equipo local. Los endpoints de sedes y catálogo están sincronizados y verificados localmente. La rama incluye además disponibilidad por sede y fecha según horarios configurados; este endpoint está pendiente de sincronización y validación local. Autenticación, administración de horarios, agenda, búsqueda, migración y despliegue siguen pendientes.
+El esquema y el catálogo SAP están creados y verificados en TiDB de desarrollo. La API ya se conectó a TiDB por TLS desde el equipo local. Los endpoints de sedes y catálogo se verificaron localmente; la disponibilidad se sincronizó y devolvió el 409 esperado porque aún no hay horarios. La rama ahora incluye autenticación, roles y administración básica de usuarios; estos cambios están pendientes de instalación y verificación local. La administración de horarios, agenda, búsqueda, migración y despliegue siguen pendientes.
 
 No incluir secretos, contraseñas ni datos reales en este repositorio.
 
@@ -31,27 +31,34 @@ python -m pip install -r backend/requirements.txt
 Copy-Item backend/.env.example backend/.env
 ```
 
-Edita `backend/.env` con el host, usuario y contraseña que muestra TiDB Cloud en 'Connect'. Descarga el certificado CA desde esa pantalla y coloca su ruta local en `TIDB_CA_PATH`. No compartas ni subas `backend/.env`; está excluido por Git.
+Edita `backend/.env` con el host, usuario y contraseña que muestra TiDB Cloud en 'Connect'. Descarga el certificado CA desde esa pantalla y coloca su ruta local en `TIDB_CA_PATH`. Genera una clave local con `python -c "import secrets; print(secrets.token_urlsafe(48))"` y copia el resultado en `JWT_SECRET_KEY`. No compartas ni subas `backend/.env`; está excluido por Git.
+
+Crea la primera cuenta de superadministrador una sola vez, antes de iniciar la API. El comando solicita usuario, nombre y una clave personal; solo funciona si `app_users` está vacía:
+
+```powershell
+Set-Location backend
+python -m app.bootstrap_admin
+```
 
 Luego inicia la API:
 
 ```powershell
-Set-Location backend
 uvicorn app.main:app --reload
 ```
 
 ### Endpoints disponibles en la rama
 
-- `GET /health`: comprueba que la API está activa.
-- `GET /health/database`: comprueba la conexión TLS a TiDB.
-- `GET /api/v1/branches`: lista sedes activas.
-- `GET /api/v1/catalog/levels/1`: lista Nivel 1.
-- `GET /api/v1/catalog/levels/2?level_1_id={id}`: lista Nivel 2 de un Nivel 1.
-- `GET /api/v1/catalog/levels/3?level_2_id={id}`: lista Nivel 3 de un Nivel 2.
-- `GET /api/v1/availability?branch_id={id}&date=YYYY-MM-DD`: consulta cupos para una fecha entre hoy y los próximos 14 días, usando el horario y capacidad configurados para esa sede. Devuelve error `409` si aún no existe configuración horaria; no se presuponen horarios.
+- `GET /health` y `GET /health/database`: verifican la API y su conexión TLS a TiDB.
+- `POST /api/v1/auth/token`: inicia sesión con JSON `{"username":"...","password":"..."}` y devuelve un bearer token.
+- `GET /api/v1/auth/me`: devuelve el usuario autenticado y su rol.
+- `POST /api/v1/auth/change-password`: cambia la clave y entrega un token nuevo.
+- `GET /api/v1/admin/users`, `POST /api/v1/admin/users`, `POST /api/v1/admin/users/{id}/temporary-password` y `PATCH /api/v1/admin/users/{id}/active`: administración de usuarios exclusiva del superadministrador. Las claves temporales se generan y se muestran una sola vez; al primer ingreso se deben cambiar.
+- `GET /api/v1/branches` y rutas `/api/v1/catalog/...`: consultan sedes y catálogo.
+- `GET /api/v1/availability?branch_id={id}&date=YYYY-MM-DD`: consulta cupos hoy o en los próximos 14 días. Requiere horario configurado y devuelve `409` si aún no existe.
+
+Las rutas de sedes, catálogo, disponibilidad y administración requieren autenticación. En `/docs`, inicia sesión en `POST /api/v1/auth/token`, copia `access_token`, pulsa **Authorize** e ingresa el token. Las claves se guardan con hash Argon2; los tokens duran 8 horas y se invalidan al cambiar/restablecer la clave o desactivar la cuenta.
 
 `http://127.0.0.1:8000/docs` muestra la documentación interactiva de la API.
-
 ## Flutter
 
 Desde la carpeta `frontend`, ejecutar `flutter pub get` y `flutter run -d chrome`. Flutter 3.47.0 está instalado localmente; la versión objetivo del proyecto aún debe fijarse.

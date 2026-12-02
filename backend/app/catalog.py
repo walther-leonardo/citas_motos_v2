@@ -1,13 +1,18 @@
 from typing import Any
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 from sqlalchemy import text
 
 from app.database import get_engine
+from app.security import get_authenticated_user
 
 
-router = APIRouter(prefix="/api/v1", tags=["catalog"])
+router = APIRouter(
+    prefix="/api/v1",
+    tags=["catalog"],
+    dependencies=[Depends(get_authenticated_user)],
+)
 
 
 class BranchOption(BaseModel):

@@ -22,7 +22,10 @@ class ServiceOption(BaseModel):
     sort_order: int
 
 
-def _fetch_all(statement: str, parameters: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+def _fetch_all(
+    statement: str,
+    parameters: dict[str, Any] | None = None,
+) -> list[dict[str, Any]]:
     with get_engine().connect() as connection:
         result = connection.execute(text(statement), parameters or {})
         return [dict(row) for row in result.mappings().all()]

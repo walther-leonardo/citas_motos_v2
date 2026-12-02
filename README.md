@@ -13,7 +13,7 @@ Aunque viven en un solo repositorio, frontend y API tienen dependencias, configu
 
 ## Estado actual
 
-El esquema y el catálogo SAP están creados y verificados en TiDB de desarrollo. La API ya se conectó a TiDB por TLS desde el equipo local. La rama también incluye endpoints de solo lectura para sedes y catálogo; falta sincronizar esos cambios en el equipo y verificar las respuestas. Autenticación, agenda, búsqueda, migración y despliegue siguen pendientes.
+El esquema y el catálogo SAP están creados y verificados en TiDB de desarrollo. La API ya se conectó a TiDB por TLS desde el equipo local. Los endpoints de sedes y catálogo están sincronizados y verificados localmente. La rama incluye además disponibilidad por sede y fecha según horarios configurados; este endpoint está pendiente de sincronización y validación local. Autenticación, administración de horarios, agenda, búsqueda, migración y despliegue siguen pendientes.
 
 No incluir secretos, contraseñas ni datos reales en este repositorio.
 
@@ -48,6 +48,7 @@ uvicorn app.main:app --reload
 - `GET /api/v1/catalog/levels/1`: lista Nivel 1.
 - `GET /api/v1/catalog/levels/2?level_1_id={id}`: lista Nivel 2 de un Nivel 1.
 - `GET /api/v1/catalog/levels/3?level_2_id={id}`: lista Nivel 3 de un Nivel 2.
+- `GET /api/v1/availability?branch_id={id}&date=YYYY-MM-DD`: consulta cupos para una fecha entre hoy y los próximos 14 días, usando el horario y capacidad configurados para esa sede. Devuelve error `409` si aún no existe configuración horaria; no se presuponen horarios.
 
 `http://127.0.0.1:8000/docs` muestra la documentación interactiva de la API.
 

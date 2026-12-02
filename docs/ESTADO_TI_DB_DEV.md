@@ -26,13 +26,15 @@ Las conexiones públicas deben usar TLS. La aplicación Flutter no se conectará
 - La API se conectó desde el equipo local con TLS; `/health/database` devolvió `connected`.
 - Los endpoints de sedes y catálogo SAP se sincronizaron y verificaron localmente en Swagger; las cuatro sedes y los niveles SAP responden correctamente.
 - `GET /api/v1/availability` se sincronizó y respondió HTTP 409 para una sede sin horario configurado, resultado esperado.
-- La rama ahora incluye autenticación, roles, cambio de clave y administración básica de usuarios; todavía no se ha sincronizado ni probado localmente.
+- El login `POST /api/v1/auth/token` respondió HTTP 200 localmente.
+- La rama incluye autenticación, roles, cambio de clave y administración de usuarios.
+- También incluye horarios versionados por sede (L-V igual, sábado independiente, domingo cerrado), intervalos, cupos y cierres puntuales. Estas rutas administrativas todavía no se han sincronizado ni validado localmente.
 - No se han registrado credenciales, contraseñas, cadenas de conexión ni certificado en el repositorio.
 
 ## Siguientes pasos
 
-1. Sincronizar la rama, agregar `JWT_SECRET_KEY` a `backend/.env`, instalar dependencias y crear el primer superadministrador con `python -m app.bootstrap_admin`.
-2. Verificar login, cambio de clave, autorización de rutas y endpoints de administración de usuarios en Swagger.
-3. Implementar administración de horarios por sede y día; ingresar los horarios aprobados y comprobar la disponibilidad. Después, implementar reservas transaccionales y gestión de citas. Mantener esta instancia como desarrollo; migrar el historial cuando el importador esté listo.
+1. Sincronizar la rama e instalar dependencias. Mantener `JWT_SECRET_KEY` en `backend/.env`; no compartirlo.
+2. En Swagger, iniciar sesión y pulsar **Authorize**. Verificar lectura/escritura de horarios por sede y cierres puntuales con datos aprobados por el negocio.
+3. Consultar disponibilidad para las fechas configuradas. Después, implementar reservas transaccionales y gestión de citas. Mantener esta instancia como desarrollo; migrar el historial cuando el importador esté listo.
 
 La regla pública amplia facilita el acceso desde IPs cambiantes, pero hace que el endpoint sea alcanzable desde Internet. El control de acceso de base sigue dependiendo de credenciales y TLS; por ello, las credenciales deben permanecer únicamente en el backend y en un almacén local/de despliegue apropiado.

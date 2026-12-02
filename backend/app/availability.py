@@ -52,7 +52,8 @@ def get_availability(
     branch_id: int = Query(gt=0),
     requested_date: date = Query(alias="date"),
 ) -> AvailabilityResponse:
-    today = datetime.now(LIMA_TIMEZONE).date()
+    now_lima = datetime.now(LIMA_TIMEZONE)
+    today = now_lima.date()
     if requested_date < today or requested_date > today + timedelta(days=14):
         raise HTTPException(
             status_code=422,
@@ -208,6 +209,10 @@ def get_availability(
     slots: list[AvailableSlot] = []
 
     while slot_start + interval <= closing_time:
+        if requested_date == today and slot_start <= now_lima.replace(tzinfo=None):
+            slot_start += interval
+            continue
+
         slot_end = slot_start + interval
         booked = sum(
             count

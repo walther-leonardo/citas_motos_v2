@@ -5,6 +5,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.auth import router as auth_router
 from app.availability import router as availability_router
 from app.catalog import router as catalog_router
+from app.schedules import router as schedules_router
 from app.database import get_engine
 from app.users import router as users_router
 
@@ -17,6 +18,7 @@ app = FastAPI(
 
 app.include_router(auth_router)
 app.include_router(users_router)
+app.include_router(schedules_router)
 app.include_router(catalog_router)
 app.include_router(availability_router)
 

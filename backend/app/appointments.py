@@ -199,14 +199,22 @@ def _load_schedule_day(connection, branch_id: int, scheduled_date: date) -> dict
 
     opens_at = _to_time(row["opens_at"])
     closes_at = _to_time(row["closes_at"])
-    if opens_at is None or closes_at is None:
+    interval_minutes = int(row["interval_minutes"])
+    capacity = int(row["capacity_per_interval"])
+    if (
+        opens_at is None
+        or closes_at is None
+        or closes_at <= opens_at
+        or interval_minutes not in {15, 20, 30}
+        or capacity < 1
+    ):
         raise HTTPException(status_code=409, detail="The branch schedule is invalid.")
 
     return {
         "opens_at": opens_at,
         "closes_at": closes_at,
-        "interval_minutes": int(row["interval_minutes"]),
-        "capacity": int(row["capacity_per_interval"]),
+        "interval_minutes": interval_minutes,
+        "capacity": capacity,
     }
 
 

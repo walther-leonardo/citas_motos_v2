@@ -1,4 +1,5 @@
 from datetime import date, datetime, time, timedelta
+import json
 from typing import Any
 from uuid import uuid4
 from zoneinfo import ZoneInfo
@@ -314,7 +315,7 @@ def create_hold(
                 )
                 VALUES (
                     :id, :branch_id, :scheduled_date, :scheduled_time,
-                    :user_id, DATE_ADD(CURRENT_TIMESTAMP(6), INTERVAL :hold_minutes MINUTE)
+                    :user_id, DATE_ADD(CURRENT_TIMESTAMP(6), INTERVAL 5 MINUTE)
                 )
                 """
             ),
@@ -324,7 +325,6 @@ def create_hold(
                 "scheduled_date": payload.scheduled_date,
                 "scheduled_time": payload.scheduled_time,
                 "user_id": user["id"],
-                "hold_minutes": HOLD_MINUTES,
             },
         )
         hold = connection.execute(
@@ -403,6 +403,22 @@ def create_appointment(
 
         _validate_booking_date(scheduled_date)
         _lock_branch(connection, branch_id)
+        hold_still_valid = connection.execute(
+            text(
+                """
+                SELECT expires_at > CURRENT_TIMESTAMP(6)
+                FROM slot_holds
+                WHERE id = :hold_id
+                """
+            ),
+            {"hold_id": hold_id},
+        ).scalar_one()
+        if not hold_still_valid:
+            raise HTTPException(
+                status_code=409,
+                detail="The temporary reservation expired. Select the time again.",
+            )
+
         schedule = _load_schedule_day(connection, branch_id, scheduled_date)
         end_time = _validate_slot(scheduled_date, scheduled_time, schedule)
         booked, other_holds = _count_occupancy(
@@ -492,6 +508,40 @@ def create_appointment(
             },
         )
         appointment_id = int(result.lastrowid)
+        connection.execute(
+            text(
+                """
+                INSERT INTO appointment_audit (
+                    appointment_id, actor_user_id, action_type,
+                    previous_values, new_values
+                )
+                VALUES (
+                    :appointment_id, :actor_user_id, 'created',
+                    NULL, :new_values
+                )
+                """
+            ),
+            {
+                "appointment_id": appointment_id,
+                "actor_user_id": user["id"],
+                "new_values": json.dumps(
+                    {
+                        "branch_id": branch_id,
+                        "scheduled_date": scheduled_date.isoformat(),
+                        "scheduled_time": scheduled_time.isoformat(),
+                        "status": BOOKED_STATUS,
+                        "plate": payload.plate,
+                        "customer_name": payload.customer_name,
+                        "document_number": payload.document_number,
+                        "phone": payload.phone,
+                        "service_level_1": service["level_1_name"],
+                        "service_level_2": service["level_2_name"],
+                        "service_level_3": service["level_3_name"],
+                    },
+                    ensure_ascii=False,
+                ),
+            },
+        )
         connection.execute(
             text("DELETE FROM slot_holds WHERE id = :hold_id"),
             {"hold_id": hold_id},

@@ -24,13 +24,14 @@ Las conexiones públicas deben usar TLS. La aplicación Flutter no se conectará
 - Conteos verificados: 3 roles, 4 sedes, 4 registros en Nivel 1, 17 en Nivel 2, 140 en Nivel 3 y 19 llaves foráneas.
 - Aún no se ha importado historial.
 - La API se conectó desde el equipo local con TLS; `/health/database` devolvió `connected`.
-- La rama contiene endpoints de solo lectura para las sedes y el catálogo SAP; falta sincronizarlos y verificarlos desde el equipo local.
+- Los endpoints de sedes y catálogo SAP se sincronizaron y verificaron localmente en Swagger; las cuatro sedes y los niveles SAP responden correctamente.
+- La rama contiene `GET /api/v1/availability`, que consulta el horario vigente por sede, cierres, cupos, citas activas y reservas temporales; todavía no se ha sincronizado ni probado localmente.
 - No se han registrado credenciales, contraseñas, cadenas de conexión ni certificado en el repositorio.
 
 ## Siguientes pasos
 
-1. Sincronizar la rama y verificar `/api/v1/branches` y las rutas del catálogo en `/docs`.
-2. Implementar los endpoints de disponibilidad y gestión de citas.
-3. Mantener esta instancia como desarrollo; hacer la migración histórica cuando el proceso de importación esté listo.
+1. Sincronizar la rama y comprobar en Swagger `GET /api/v1/availability` usando sede y fecha dentro de los próximos 14 días. Como todavía no se han registrado horarios, la respuesta `409` indicando que falta configuración es esperada.
+2. Crear la administración de horarios por sede y día; después, volver a comprobar disponibilidad con horarios reales aprobados por el negocio.
+3. Implementar autenticación, reservas transaccionales y gestión de citas. Mantener esta instancia como desarrollo; migrar el historial cuando el importador esté listo.
 
 La regla pública amplia facilita el acceso desde IPs cambiantes, pero hace que el endpoint sea alcanzable desde Internet. El control de acceso de base sigue dependiendo de credenciales y TLS; por ello, las credenciales deben permanecer únicamente en el backend y en un almacén local/de despliegue apropiado.

@@ -114,7 +114,10 @@ class AppointmentCancellationResponse(BaseModel):
 def _to_time(value: str | time | None) -> time | None:
     if value is None or isinstance(value, time):
         return value
-    return time.fromisoformat(str(value))
+
+    time_text = str(value)
+    hour, remainder = time_text.split(":", maxsplit=1)
+    return time.fromisoformat(f"{hour.zfill(2)}:{remainder}")
 
 
 def _validate_booking_date(scheduled_date: date) -> None:

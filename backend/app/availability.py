@@ -32,6 +32,21 @@ class AvailabilityResponse(BaseModel):
     slots: list[AvailableSlot]
 
 
+def _database_time(value: str | time | timedelta | None) -> time | None:
+    if value is None:
+        return None
+    if isinstance(value, time):
+        return value
+    if isinstance(value, timedelta):
+        seconds = int(value.total_seconds()) % (24 * 60 * 60)
+        return time(
+            hour=seconds // 3600,
+            minute=(seconds % 3600) // 60,
+            second=seconds % 60,
+        )
+    return time.fromisoformat(str(value))
+
+
 @router.get("/availability", response_model=AvailabilityResponse)
 def get_availability(
     branch_id: int = Query(gt=0),
@@ -98,7 +113,8 @@ def get_availability(
         schedule_day = connection.execute(
             text(
                 """
-                SELECT is_open, opens_at, closes_at,
+                SELECT is_open, CAST(opens_at AS CHAR) AS opens_at,
+                       CAST(closes_at AS CHAR) AS closes_at,
                        interval_minutes, capacity_per_interval
                 FROM branch_schedule_days
                 WHERE schedule_version_id = :schedule_version_id
@@ -126,8 +142,8 @@ def get_availability(
                 slots=[],
             )
 
-        opens_at = schedule_day["opens_at"]
-        closes_at = schedule_day["closes_at"]
+        opens_at = _database_time(schedule_day["opens_at"])
+        closes_at = _database_time(schedule_day["closes_at"])
         interval_minutes = int(schedule_day["interval_minutes"])
         capacity = int(schedule_day["capacity_per_interval"])
 
@@ -146,7 +162,8 @@ def get_availability(
         bookings = connection.execute(
             text(
                 """
-                SELECT scheduled_time, COUNT(*) AS total
+                SELECT CAST(scheduled_time AS CHAR) AS scheduled_time,
+                       COUNT(*) AS total
                 FROM appointments
                 WHERE branch_id = :branch_id
                   AND scheduled_date = :requested_date
@@ -164,7 +181,8 @@ def get_availability(
         holds = connection.execute(
             text(
                 """
-                SELECT scheduled_time, COUNT(*) AS total
+                SELECT CAST(scheduled_time AS CHAR) AS scheduled_time,
+                       COUNT(*) AS total
                 FROM slot_holds
                 WHERE branch_id = :branch_id
                   AND scheduled_date = :requested_date
@@ -175,8 +193,15 @@ def get_availability(
             {"branch_id": branch_id, "requested_date": requested_date},
         ).mappings().all()
 
-    booked_by_time = {row["scheduled_time"]: int(row["total"]) for row in bookings}
-    held_by_time = {row["scheduled_time"]: int(row["total"]) for row in holds}
+    booked_by_time = {
+        _database_time(row["scheduled_time"]): int(row["total"])
+        for row in bookings
+    }
+    held_by_time = {
+        _database_time(row["scheduled_time"]): int(row["total"])
+        for row in holds
+    }
+
     interval = timedelta(minutes=interval_minutes)
     slot_start = datetime.combine(requested_date, opens_at)
     closing_time = datetime.combine(requested_date, closes_at)
@@ -187,12 +212,14 @@ def get_availability(
         booked = sum(
             count
             for booked_time, count in booked_by_time.items()
-            if slot_start.time() <= booked_time < slot_end.time()
+            if booked_time is not None
+            and slot_start.time() <= booked_time < slot_end.time()
         )
         held = sum(
             count
             for held_time, count in held_by_time.items()
-            if slot_start.time() <= held_time < slot_end.time()
+            if held_time is not None
+            and slot_start.time() <= held_time < slot_end.time()
         )
         available_spaces = max(0, capacity - booked - held)
         slots.append(

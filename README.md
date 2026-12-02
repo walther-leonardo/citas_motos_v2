@@ -13,7 +13,7 @@ Aunque viven en un solo repositorio, frontend y API tienen dependencias, configu
 
 ## Estado actual
 
-El esquema y el catálogo SAP están creados y verificados en TiDB de desarrollo. La API tiene la configuración inicial de conexión con TLS y una ruta para comprobar disponibilidad de la base. Autenticación, agenda, búsqueda, migración y despliegue siguen pendientes.
+El esquema y el catálogo SAP están creados y verificados en TiDB de desarrollo. La API ya se conectó a TiDB por TLS desde el equipo local. La rama también incluye endpoints de solo lectura para sedes y catálogo; falta sincronizar esos cambios en el equipo y verificar las respuestas. Autenticación, agenda, búsqueda, migración y despliegue siguen pendientes.
 
 No incluir secretos, contraseñas ni datos reales en este repositorio.
 
@@ -40,9 +40,16 @@ Set-Location backend
 uvicorn app.main:app --reload
 ```
 
-- `http://127.0.0.1:8000/health` comprueba que la API está activa.
-- `http://127.0.0.1:8000/health/database` comprueba la conexión TLS a TiDB.
-- `http://127.0.0.1:8000/docs` muestra la documentación interactiva.
+### Endpoints disponibles en la rama
+
+- `GET /health`: comprueba que la API está activa.
+- `GET /health/database`: comprueba la conexión TLS a TiDB.
+- `GET /api/v1/branches`: lista sedes activas.
+- `GET /api/v1/catalog/levels/1`: lista Nivel 1.
+- `GET /api/v1/catalog/levels/2?level_1_id={id}`: lista Nivel 2 de un Nivel 1.
+- `GET /api/v1/catalog/levels/3?level_2_id={id}`: lista Nivel 3 de un Nivel 2.
+
+`http://127.0.0.1:8000/docs` muestra la documentación interactiva de la API.
 
 ## Flutter
 

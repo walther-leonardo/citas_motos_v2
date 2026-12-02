@@ -55,6 +55,8 @@ uvicorn app.main:app --reload
 - `GET /api/v1/admin/users`, `POST /api/v1/admin/users`, `PATCH /api/v1/admin/users/{id}/access`, `POST /api/v1/admin/users/{id}/temporary-password` y `PATCH /api/v1/admin/users/{id}/active`: administración de usuarios exclusiva del superadministrador. Las claves temporales se generan y se muestran una sola vez; al primer ingreso se deben cambiar.
 - `GET /api/v1/branches` y rutas `/api/v1/catalog/...`: consultan sedes y catálogo.
 - `GET /api/v1/availability?branch_id={id}&date=YYYY-MM-DD`: consulta cupos hoy o en los próximos 14 días. Requiere horario configurado y devuelve `409` si aún no existe.
+- `GET /api/v1/admin/branches/{id}/schedules` y `PUT /api/v1/admin/branches/{id}/schedule`: consultan y guardan horarios por vigencia. Lunes a viernes comparten horario, sábado se configura aparte y domingo queda cerrado.
+- `GET/POST /api/v1/admin/branches/{id}/closures` y `DELETE /api/v1/admin/branches/{id}/closures/{closure_id}`: administran cierres puntuales. Estas rutas requieren rol supervisor o superadmin.
 
 Las rutas de sedes, catálogo, disponibilidad y administración requieren autenticación. En `/docs`, inicia sesión en `POST /api/v1/auth/token`, copia `access_token`, pulsa **Authorize** e ingresa el token. Las claves se guardan con hash Argon2; los tokens duran 8 horas y se invalidan al cambiar/restablecer la clave o desactivar la cuenta.
 

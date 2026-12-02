@@ -1,6 +1,6 @@
 # Plan de actualización — Citas de motos v2
 
-**Estado:** base TiDB, conexión API–TiDB y endpoints de sedes/catálogo verificados localmente. Endpoint de disponibilidad implementado en `feature/v2-foundation`; falta sincronizarlo y validarlo en la copia local.  
+**Estado:** base TiDB, conexión API–TiDB, catálogo/sedes y respuesta esperada de disponibilidad verificados localmente. Autenticación y administración básica de usuarios implementadas en `feature/v2-foundation`; falta sincronizarlas y validarlas localmente.  
 **Actualizado:** 2026-12-02
 
 ## Objetivo
@@ -81,8 +81,10 @@ Se usarán tres roles:
 
 - No migrar usuarios antiguos. Crear las cuentas una por una para el personal vigente.
 - La primera cuenta de Superadministrador será la de Walther.
-- El administrador asigna una clave temporal; al primer ingreso, el usuario debe establecer su propia clave.
-- Guardar contraseñas con hash seguro; no mediante cifrado reversible. Usar HTTPS.
+- El sistema genera una clave temporal al crear o restablecer una cuenta; el administrador la comparte con el usuario, quien debe establecer su propia clave al primer ingreso.
+- Guardar contraseñas con hash Argon2; no mediante cifrado reversible. Usar HTTPS.
+- La API emite bearer tokens de jornada (8 horas); cambiar o restablecer una clave, o desactivar la cuenta, invalida los tokens previos.
+- El primer superadministrador se crea con un comando local de bootstrap, permitido solo cuando no hay usuarios.
 - No usar correo ni factores de autenticación para restablecer claves; el administrador las restablece.
 - La autenticación del API de consulta para call center será sencilla y de solo lectura.
 - En la base nueva se declararán llaves foráneas para relaciones claras. En registros históricos se conservarán como texto los nombres de usuarios y otros datos que no correspondan a cuentas nuevas.
@@ -142,7 +144,7 @@ La pantalla interna de superadministrador será de consulta. El monto, alertas y
 
 1. **Diagnóstico y mapeo (completado):** se revisaron DDL, muestras anonimizadas y conteos agregados. Se confirmó el enlace uno a uno de las 82,994 citas con el planner más una fila calendario huérfana; se identificaron cuatro sedes usadas en citas, aunque el catálogo legacy solo enumera dos; se confirmó el horario legacy global de 15 minutos y la necesidad operativa actual de 20. Las cuatro sedes (Panama, San Miguel, SM MML y Surquillo) quedaron confirmadas como activas. El campo `Nveh` es heterogéneo y no se mapeará como tipo de vehículo.
 2. **Diseño y base de desarrollo (completados para el esquema inicial):** modelo relacional en `docs/ESQUEMA_BASE_DATOS_V2.md`; DDL y catálogo SAP aplicados en TiDB Starter de desarrollo. Verificados: cuatro sedes, tres roles, 4/17/140 elementos de catálogo y 19 llaves foráneas. Las citas nuevas requerirán los tres niveles SAP. Pendiente confirmar horarios de apertura/cierre por sede.
-3. **API y MVP (en curso):** conexión SQLAlchemy/TLS a TiDB comprobada localmente. Implementados y verificados localmente los endpoints de lectura de sedes y catálogo SAP. Implementado en la rama el endpoint de disponibilidad según configuración por sede, con cierres puntuales, capacidad, citas ocupadas y reservas temporales; falta sincronizarlo y validarlo localmente. Pendientes: configuración administrativa de horarios, autenticación y roles, creación/consumo transaccional de reservas, reconfirmación, citas, búsqueda, historial, planner y administración.
+3. **API y MVP (en curso):** conexión SQLAlchemy/TLS a TiDB comprobada localmente. Los endpoints de sedes y catálogo están verificados localmente, al igual que la respuesta 409 de disponibilidad cuando no hay horario configurado. La rama incluye autenticación con hash Argon2, bearer tokens, cambio de clave, bootstrap del primer superadministrador y administración de usuarios; requiere instalación y validación local. También están implementadas las consultas autenticadas de disponibilidad por sede/fecha. Pendientes: validar estos cambios localmente, configuración administrativa de horarios, reservas transaccionales, reconfirmación, citas, búsqueda, historial, planner y administración Flutter.
 4. **Web Flutter:** construir el flujo de agenda, planner, búsqueda/historial y pantallas administrativas conectados a la API.
 5. **Migración:** importar el historial disponible de citas; revisar conteos, IDs, estados, servicios históricos y datos no migrados.
 6. **Piloto, corte y operación:** validar con teleoperadoras, migrar cambios finales, activar v2 y retirar Azure después de validar; configurar alertas de gasto y documentar respaldos, restauración y soporte.

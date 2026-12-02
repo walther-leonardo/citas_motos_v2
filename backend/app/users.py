@@ -41,6 +41,11 @@ class UserStatusRequest(BaseModel):
     is_active: bool
 
 
+class UserAccessRequest(BaseModel):
+    role: Literal["operator", "supervisor", "superadmin"]
+    can_export: bool = False
+
+
 class UserSummary(BaseModel):
     id: int
     username: str
@@ -159,6 +164,81 @@ def reset_temporary_password(
     return {
         "temporary_password": temporary_password,
         "message": "Share this temporary password with the user. It is shown only once.",
+    }
+
+
+@router.patch("/{user_id}/access", response_model=UserSummary)
+def update_user_access(
+    user_id: int,
+    payload: UserAccessRequest,
+    _: dict[str, Any] = Depends(require_roles("superadmin")),
+) -> dict[str, Any]:
+    with get_engine().begin() as connection:
+        user = connection.execute(
+            text(
+                """
+                SELECT u.id, u.username, u.display_name, u.can_export,
+                       u.is_active, u.must_change_password, r.name AS role
+                FROM app_users AS u
+                JOIN roles AS r ON r.id = u.role_id
+                WHERE u.id = :user_id
+                FOR UPDATE
+                """
+            ),
+            {"user_id": user_id},
+        ).mappings().first()
+        if user is None:
+            raise HTTPException(status_code=404, detail="User not found.")
+
+        if (
+            user["is_active"]
+            and user["role"] == "superadmin"
+            and payload.role != "superadmin"
+        ):
+            active_superadmins = connection.execute(
+                text(
+                    """
+                    SELECT COUNT(*) AS total
+                    FROM app_users AS u
+                    JOIN roles AS r ON r.id = u.role_id
+                    WHERE r.name = 'superadmin' AND u.is_active = TRUE
+                    """
+                )
+            ).scalar_one()
+            if int(active_superadmins) <= 1:
+                raise HTTPException(
+                    status_code=409,
+                    detail="At least one active superadministrator must remain.",
+                )
+
+        target_role = connection.execute(
+            text("SELECT id FROM roles WHERE name = :role"),
+            {"role": payload.role},
+        ).mappings().first()
+        if target_role is None:
+            raise HTTPException(status_code=409, detail="User role is not configured.")
+
+        connection.execute(
+            text(
+                """
+                UPDATE app_users
+                SET role_id = :role_id,
+                    can_export = :can_export,
+                    updated_at = CURRENT_TIMESTAMP(6)
+                WHERE id = :user_id
+                """
+            ),
+            {
+                "role_id": target_role["id"],
+                "can_export": payload.can_export,
+                "user_id": user_id,
+            },
+        )
+
+    return {
+        **dict(user),
+        "role": payload.role,
+        "can_export": payload.can_export,
     }
 
 

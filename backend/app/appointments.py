@@ -94,6 +94,24 @@ class AppointmentResponse(BaseModel):
     created_by_user_id: int
 
 
+class AppointmentCancellationRequest(BaseModel):
+    cancellation_reason: str | None = Field(default=None, max_length=500)
+
+    @field_validator("cancellation_reason")
+    @classmethod
+    def clean_reason(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return value.strip() or None
+
+
+class AppointmentCancellationResponse(BaseModel):
+    id: int
+    status: str
+    cancelled_at: datetime
+    cancellation_reason: str | None
+
+
 def _to_time(value: str | time | None) -> time | None:
     if value is None or isinstance(value, time):
         return value
@@ -364,6 +382,109 @@ def release_hold(
         )
         if result.rowcount == 0:
             raise HTTPException(status_code=404, detail="Hold not found.")
+
+
+@router.post(
+    "/{appointment_id}/cancel",
+    response_model=AppointmentCancellationResponse,
+)
+def cancel_appointment(
+    appointment_id: int,
+    payload: AppointmentCancellationRequest,
+    user: dict[str, Any] = Depends(get_authenticated_user),
+) -> dict[str, Any]:
+    with get_engine().begin() as connection:
+        appointment = connection.execute(
+            text(
+                """
+                SELECT id, branch_id, scheduled_date, scheduled_time, status
+                FROM appointments
+                WHERE id = :appointment_id
+                FOR UPDATE
+                """
+            ),
+            {"appointment_id": appointment_id},
+        ).mappings().first()
+        if appointment is None:
+            raise HTTPException(status_code=404, detail="Appointment not found.")
+        if appointment["status"] != BOOKED_STATUS:
+            raise HTTPException(
+                status_code=409,
+                detail="Only scheduled appointments can be cancelled.",
+            )
+
+        connection.execute(
+            text("SELECT id FROM branches WHERE id = :branch_id FOR UPDATE"),
+            {"branch_id": appointment["branch_id"]},
+        )
+        connection.execute(
+            text(
+                """
+                UPDATE appointments
+                SET status = 'cancelled',
+                    cancelled_at = CURRENT_TIMESTAMP(6),
+                    cancellation_reason = :reason,
+                    cancelled_by_user_id = :user_id,
+                    updated_at = CURRENT_TIMESTAMP(6),
+                    updated_by_user_id = :user_id
+                WHERE id = :appointment_id
+                """
+            ),
+            {
+                "reason": payload.cancellation_reason,
+                "user_id": user["id"],
+                "appointment_id": appointment_id,
+            },
+        )
+        connection.execute(
+            text(
+                """
+                INSERT INTO appointment_audit (
+                    appointment_id, actor_user_id, action_type,
+                    previous_values, new_values
+                )
+                VALUES (
+                    :appointment_id, :actor_user_id, 'cancelled',
+                    :previous_values, :new_values
+                )
+                """
+            ),
+            {
+                "appointment_id": appointment_id,
+                "actor_user_id": user["id"],
+                "previous_values": json.dumps(
+                    {
+                        "status": BOOKED_STATUS,
+                        "scheduled_date": appointment["scheduled_date"].isoformat(),
+                        "scheduled_time": _to_time(appointment["scheduled_time"]).isoformat(),
+                    }
+                ),
+                "new_values": json.dumps(
+                    {
+                        "status": "cancelled",
+                        "cancellation_reason": payload.cancellation_reason,
+                    },
+                    ensure_ascii=False,
+                ),
+            },
+        )
+        cancelled = connection.execute(
+            text(
+                """
+                SELECT id, status, cancelled_at, cancellation_reason
+                FROM appointments
+                WHERE id = :appointment_id
+                """
+            ),
+            {"appointment_id": appointment_id},
+        ).mappings().one()
+
+    return {
+        "id": int(cancelled["id"]),
+        "status": cancelled["status"],
+        "cancelled_at": cancelled["cancelled_at"],
+        "cancellation_reason": cancelled["cancellation_reason"],
+    }
 
 
 @router.post("", response_model=AppointmentResponse, status_code=201)

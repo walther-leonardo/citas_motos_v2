@@ -1,7 +1,7 @@
 from datetime import date, datetime, time, timedelta
 import json
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -19,7 +19,6 @@ router = APIRouter(
 )
 LIMA_TIMEZONE = ZoneInfo("America/Lima")
 BOOKED_STATUS = "scheduled"
-HOLD_MINUTES = 5
 
 
 class HoldRequest(BaseModel):
@@ -37,7 +36,7 @@ class HoldResponse(BaseModel):
 
 
 class AppointmentCreateRequest(BaseModel):
-    hold_id: str
+    hold_id: UUID
     plate: str = Field(min_length=1, max_length=24)
     customer_name: str = Field(min_length=1, max_length=180)
     document_number: str | None = Field(default=None, max_length=24)
@@ -277,9 +276,19 @@ def _count_occupancy(
         },
     ).scalar_one()
 
+    hold_exclusion = " AND id <> :excluded_hold_id" if excluded_hold_id else ""
+    hold_parameters = {
+        "branch_id": branch_id,
+        "scheduled_date": scheduled_date,
+        "start_time": start_time,
+        "end_time": end_time,
+    }
+    if excluded_hold_id:
+        hold_parameters["excluded_hold_id"] = excluded_hold_id
+
     held = connection.execute(
         text(
-            """
+            f"""
             SELECT COUNT(*) AS total
             FROM slot_holds
             WHERE branch_id = :branch_id
@@ -287,16 +296,10 @@ def _count_occupancy(
               AND scheduled_time >= :start_time
               AND scheduled_time < :end_time
               AND expires_at > CURRENT_TIMESTAMP(6)
-              AND (:excluded_hold_id IS NULL OR id <> :excluded_hold_id)
+              {hold_exclusion}
             """
         ),
-        {
-            "branch_id": branch_id,
-            "scheduled_date": scheduled_date,
-            "start_time": start_time,
-            "end_time": end_time,
-            "excluded_hold_id": excluded_hold_id,
-        },
+        hold_parameters,
     ).scalar_one()
 
     return int(booked), int(held)

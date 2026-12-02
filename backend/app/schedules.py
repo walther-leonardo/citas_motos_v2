@@ -31,6 +31,11 @@ class DayScheduleInput(BaseModel):
         if self.is_open:
             if self.opens_at is None or self.closes_at is None:
                 raise ValueError("Opening and closing times are required for an open day.")
+            if any(
+                value.second or value.microsecond or value.tzinfo is not None
+                for value in (self.opens_at, self.closes_at)
+            ):
+                raise ValueError("Use local opening and closing times with minute precision.")
             if self.closes_at <= self.opens_at:
                 raise ValueError("Closing time must be later than opening time.")
         elif self.opens_at is not None or self.closes_at is not None:

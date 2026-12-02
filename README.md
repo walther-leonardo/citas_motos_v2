@@ -52,7 +52,7 @@ uvicorn app.main:app --reload
 - `POST /api/v1/auth/token`: inicia sesión con JSON `{"username":"...","password":"..."}` y devuelve un bearer token.
 - `GET /api/v1/auth/me`: devuelve el usuario autenticado y su rol.
 - `POST /api/v1/auth/change-password`: cambia la clave y entrega un token nuevo.
-- `GET /api/v1/admin/users`, `POST /api/v1/admin/users`, `POST /api/v1/admin/users/{id}/temporary-password` y `PATCH /api/v1/admin/users/{id}/active`: administración de usuarios exclusiva del superadministrador. Las claves temporales se generan y se muestran una sola vez; al primer ingreso se deben cambiar.
+- `GET /api/v1/admin/users`, `POST /api/v1/admin/users`, `PATCH /api/v1/admin/users/{id}/access`, `POST /api/v1/admin/users/{id}/temporary-password` y `PATCH /api/v1/admin/users/{id}/active`: administración de usuarios exclusiva del superadministrador. Las claves temporales se generan y se muestran una sola vez; al primer ingreso se deben cambiar.
 - `GET /api/v1/branches` y rutas `/api/v1/catalog/...`: consultan sedes y catálogo.
 - `GET /api/v1/availability?branch_id={id}&date=YYYY-MM-DD`: consulta cupos hoy o en los próximos 14 días. Requiere horario configurado y devuelve `409` si aún no existe.
 

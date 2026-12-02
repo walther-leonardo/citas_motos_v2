@@ -7,6 +7,7 @@ from sqlalchemy import text
 from app.database import get_engine
 from app.security import (
     create_access_token,
+    DUMMY_PASSWORD_HASH,
     get_current_user,
     hash_password,
     verify_password,
@@ -73,7 +74,7 @@ def login(payload: LoginRequest) -> TokenResponse:
         ).mappings().first()
 
     if user is None:
-        verify_password(payload.password, _dummy_hash())
+        verify_password(payload.password, DUMMY_PASSWORD_HASH)
         raise HTTPException(status_code=401, detail="Invalid username or password.")
 
     if not verify_password(payload.password, user["password_hash"]) or not user["is_active"]:
@@ -85,12 +86,6 @@ def login(payload: LoginRequest) -> TokenResponse:
         expires_in=expires_in,
         must_change_password=bool(user["must_change_password"]),
     )
-
-
-def _dummy_hash() -> str:
-    from app.security import DUMMY_PASSWORD_HASH
-
-    return DUMMY_PASSWORD_HASH
 
 
 @router.get("/me", response_model=CurrentUserResponse)

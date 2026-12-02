@@ -12,9 +12,6 @@ from app.security import hash_password, require_roles
 
 
 router = APIRouter(prefix="/api/v1/admin/users", tags=["user administration"])
-ALLOWED_ROLES = {"operator", "supervisor", "superadmin"}
-
-
 class CreateUserRequest(BaseModel):
     username: str = Field(min_length=3, max_length=80)
     display_name: str = Field(min_length=1, max_length=160)

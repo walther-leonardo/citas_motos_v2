@@ -1,14 +1,19 @@
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy import text
 
 from app.database import get_engine
+from app.security import get_authenticated_user
 
 
-router = APIRouter(prefix="/api/v1", tags=["availability"])
+router = APIRouter(
+    prefix="/api/v1",
+    tags=["availability"],
+    dependencies=[Depends(get_authenticated_user)],
+)
 LIMA_TIMEZONE = ZoneInfo("America/Lima")
 BOOKED_STATUS = "scheduled"
 

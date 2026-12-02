@@ -2,6 +2,7 @@ from fastapi import FastAPI, HTTPException
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.catalog import router as catalog_router
 from app.database import get_engine
 
 
@@ -10,6 +11,8 @@ app = FastAPI(
     version="2.0.0",
     description="API interna para la gestión de citas de motos.",
 )
+
+app.include_router(catalog_router)
 
 
 @app.get("/health", tags=["health"])

@@ -43,6 +43,7 @@ class AppointmentCreateRequest(BaseModel):
     phone: str = Field(min_length=1, max_length=40)
     vehicle_model: str | None = Field(default=None, max_length=120)
     vehicle_type: str | None = Field(default=None, max_length=80)
+    email: str | None = Field(default=None, max_length=254)
     service_level_1_id: int = Field(gt=0)
     service_level_2_id: int = Field(gt=0)
     service_level_3_id: int = Field(gt=0)
@@ -64,7 +65,7 @@ class AppointmentCreateRequest(BaseModel):
             raise ValueError("This field cannot be empty.")
         return normalized
 
-    @field_validator("document_number", "vehicle_model", "vehicle_type", "comments")
+    @field_validator("document_number", "vehicle_model", "vehicle_type", "email", "comments")
     @classmethod
     def clean_optional_text(cls, value: str | None) -> str | None:
         if value is None:
@@ -84,6 +85,7 @@ class AppointmentResponse(BaseModel):
     phone: str
     vehicle_model: str | None
     vehicle_type: str | None
+    email: str | None
     service_level_1_snapshot: str | None
     service_level_2_snapshot: str | None
     service_level_3_snapshot: str | None
@@ -95,6 +97,51 @@ class AppointmentResponse(BaseModel):
 
 class AppointmentRescheduleRequest(BaseModel):
     hold_id: UUID
+
+
+
+
+class AppointmentUpdateRequest(BaseModel):
+    plate: str | None = Field(default=None, max_length=24)
+    customer_name: str | None = Field(default=None, max_length=180)
+    document_number: str | None = Field(default=None, max_length=24)
+    phone: str | None = Field(default=None, max_length=40)
+    email: str | None = Field(default=None, max_length=254)
+    vehicle_model: str | None = Field(default=None, max_length=120)
+    vehicle_type: str | None = Field(default=None, max_length=80)
+    service_level_1_id: int | None = Field(default=None, gt=0)
+    service_level_2_id: int | None = Field(default=None, gt=0)
+    service_level_3_id: int | None = Field(default=None, gt=0)
+    comments: str | None = None
+
+    @field_validator("plate")
+    @classmethod
+    def normalize_optional_plate(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        normalized = value.strip().upper()
+        if not normalized:
+            raise ValueError("Plate cannot be empty.")
+        return normalized
+
+    @field_validator("customer_name", "phone")
+    @classmethod
+    def clean_optional_required_text(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("This field cannot be empty.")
+        return normalized
+
+    @field_validator(
+        "document_number", "email", "vehicle_model", "vehicle_type", "comments"
+    )
+    @classmethod
+    def clean_update_optional_text(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return value.strip() or None
 
 
 class AppointmentCancellationRequest(BaseModel):
@@ -129,6 +176,7 @@ class AppointmentSearchItem(BaseModel):
     phone: str
     vehicle_model: str | None
     vehicle_type: str | None
+    email: str | None
     service_level_1_snapshot: str | None
     service_level_2_snapshot: str | None
     service_level_3_snapshot: str | None
@@ -643,7 +691,7 @@ def create_appointment(
                 """
                 INSERT INTO appointments (
                     branch_id, scheduled_date, scheduled_time, status,
-                    plate, customer_name, document_number, phone,
+                    plate, customer_name, document_number, phone, email,
                     vehicle_model, vehicle_type,
                     service_level_3_id,
                     service_level_1_snapshot, service_level_2_snapshot,
@@ -652,7 +700,7 @@ def create_appointment(
                 )
                 VALUES (
                     :branch_id, :scheduled_date, :scheduled_time, :status,
-                    :plate, :customer_name, :document_number, :phone,
+                    :plate, :customer_name, :document_number, :phone, :email,
                     :vehicle_model, :vehicle_type,
                     :service_level_3_id,
                     :level_1_name, :level_2_name, :level_3_name, :comments,
@@ -669,6 +717,7 @@ def create_appointment(
                 "customer_name": payload.customer_name,
                 "document_number": payload.document_number,
                 "phone": payload.phone,
+                "email": payload.email,
                 "vehicle_model": payload.vehicle_model,
                 "vehicle_type": payload.vehicle_type,
                 "service_level_3_id": payload.service_level_3_id,
@@ -726,7 +775,7 @@ def create_appointment(
                 """
                 SELECT id, branch_id, scheduled_date,
                        CAST(scheduled_time AS CHAR) AS scheduled_time,
-                       status, plate, customer_name, document_number, phone,
+                       status, plate, customer_name, document_number, phone, email,
                        vehicle_model, vehicle_type,
                        service_level_1_snapshot, service_level_2_snapshot,
                        service_level_3_snapshot, comments, created_date,
@@ -783,7 +832,7 @@ def search_appointments(
                 f"""
                 SELECT a.id, a.branch_id, b.name AS branch_name,
                        a.scheduled_date, CAST(a.scheduled_time AS CHAR) AS scheduled_time,
-                       a.status, a.plate, a.customer_name, a.document_number, a.phone,
+                       a.status, a.plate, a.customer_name, a.document_number, a.phone, a.email,
                        a.vehicle_model, a.vehicle_type,
                        a.service_level_1_snapshot, a.service_level_2_snapshot,
                        a.service_level_3_snapshot, a.comments, a.created_date,
@@ -1099,7 +1148,7 @@ def reschedule_appointment(
                 """
                 SELECT id, branch_id, scheduled_date,
                        CAST(scheduled_time AS CHAR) AS scheduled_time,
-                       status, plate, customer_name, document_number, phone,
+                       status, plate, customer_name, document_number, phone, email,
                        vehicle_model, vehicle_type,
                        service_level_1_snapshot, service_level_2_snapshot,
                        service_level_3_snapshot, comments, created_date,
@@ -1120,3 +1169,159 @@ def reschedule_appointment(
         "created_time": _to_time(appointment["created_time"]),
         "created_by_user_id": int(appointment["created_by_user_id"]),
     }
+
+
+@router.patch("/{appointment_id}", response_model=AppointmentResponse)
+def update_appointment(
+    appointment_id: int,
+    payload: AppointmentUpdateRequest,
+    user: dict[str, Any] = Depends(get_authenticated_user),
+) -> dict[str, Any]:
+    updates = payload.model_dump(exclude_unset=True)
+    if not updates:
+        raise HTTPException(status_code=422, detail="Provide at least one field to update.")
+
+    required_fields = {"plate", "customer_name", "phone"}
+    for field_name in required_fields.intersection(updates):
+        if updates[field_name] is None:
+            raise HTTPException(status_code=422, detail=f"{field_name} cannot be empty.")
+
+    service_fields = {"service_level_1_id", "service_level_2_id", "service_level_3_id"}
+    provided_service_fields = service_fields.intersection(updates)
+    if provided_service_fields and provided_service_fields != service_fields:
+        raise HTTPException(
+            status_code=422,
+            detail="Provide all three service level IDs together.",
+        )
+
+    column_updates = {key: value for key, value in updates.items() if key not in service_fields}
+    if provided_service_fields:
+        with get_engine().connect() as connection:
+            service = connection.execute(
+                text(
+                    """
+                    SELECT l1.name AS level_1_name,
+                           l2.name AS level_2_name,
+                           l3.name AS level_3_name
+                    FROM service_level_3 AS l3
+                    JOIN service_level_2 AS l2 ON l2.id = l3.service_level_2_id
+                    JOIN service_level_1 AS l1 ON l1.id = l2.service_level_1_id
+                    WHERE l1.id = :level_1_id
+                      AND l2.id = :level_2_id
+                      AND l3.id = :level_3_id
+                      AND l1.is_active = TRUE
+                      AND l2.is_active = TRUE
+                      AND l3.is_active = TRUE
+                    """
+                ),
+                {
+                    "level_1_id": updates["service_level_1_id"],
+                    "level_2_id": updates["service_level_2_id"],
+                    "level_3_id": updates["service_level_3_id"],
+                },
+            ).mappings().first()
+        if service is None:
+            raise HTTPException(
+                status_code=422,
+                detail="Selected service levels are invalid or no longer active.",
+            )
+        column_updates.update(
+            {
+                "service_level_3_id": updates["service_level_3_id"],
+                "service_level_1_snapshot": service["level_1_name"],
+                "service_level_2_snapshot": service["level_2_name"],
+                "service_level_3_snapshot": service["level_3_name"],
+            }
+        )
+
+    with get_engine().begin() as connection:
+        original = connection.execute(
+            text(
+                """
+                SELECT id, branch_id, scheduled_date,
+                       CAST(scheduled_time AS CHAR) AS scheduled_time,
+                       status, plate, customer_name, document_number, phone, email,
+                       vehicle_model, vehicle_type, service_level_3_id,
+                       service_level_1_snapshot, service_level_2_snapshot,
+                       service_level_3_snapshot, comments, created_date,
+                       CAST(created_time AS CHAR) AS created_time,
+                       created_by_user_id
+                FROM appointments
+                WHERE id = :appointment_id
+                FOR UPDATE
+                """
+            ),
+            {"appointment_id": appointment_id},
+        ).mappings().first()
+        if original is None:
+            raise HTTPException(status_code=404, detail="Appointment not found.")
+
+        previous_values = {column: original[column] for column in column_updates}
+        new_values = dict(column_updates)
+        assignments = [f"{column} = :{column}" for column in column_updates]
+        assignments.extend(
+            [
+                "updated_at = CURRENT_TIMESTAMP(6)",
+                "updated_by_user_id = :updated_by_user_id",
+            ]
+        )
+        connection.execute(
+            text(
+                f"""
+                UPDATE appointments
+                SET {", ".join(assignments)}
+                WHERE id = :appointment_id
+                """
+            ),
+            {
+                **column_updates,
+                "updated_by_user_id": user["id"],
+                "appointment_id": appointment_id,
+            },
+        )
+        connection.execute(
+            text(
+                """
+                INSERT INTO appointment_audit (
+                    appointment_id, actor_user_id, action_type,
+                    previous_values, new_values
+                )
+                VALUES (
+                    :appointment_id, :actor_user_id, 'updated',
+                    :previous_values, :new_values
+                )
+                """
+            ),
+            {
+                "appointment_id": appointment_id,
+                "actor_user_id": user["id"],
+                "previous_values": json.dumps(previous_values, ensure_ascii=False, default=str),
+                "new_values": json.dumps(new_values, ensure_ascii=False, default=str),
+            },
+        )
+        appointment = connection.execute(
+            text(
+                """
+                SELECT id, branch_id, scheduled_date,
+                       CAST(scheduled_time AS CHAR) AS scheduled_time,
+                       status, plate, customer_name, document_number, phone, email,
+                       vehicle_model, vehicle_type,
+                       service_level_1_snapshot, service_level_2_snapshot,
+                       service_level_3_snapshot, comments, created_date,
+                       CAST(created_time AS CHAR) AS created_time,
+                       created_by_user_id
+                FROM appointments
+                WHERE id = :appointment_id
+                """
+            ),
+            {"appointment_id": appointment_id},
+        ).mappings().one()
+
+    result = dict(appointment)
+    result["id"] = int(result["id"])
+    result["branch_id"] = int(result["branch_id"])
+    result["scheduled_time"] = _to_time(result["scheduled_time"])
+    result["created_time"] = _to_time(result["created_time"])
+    if result["created_by_user_id"] is not None:
+        result["created_by_user_id"] = int(result["created_by_user_id"])
+    return result

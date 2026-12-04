@@ -57,7 +57,10 @@ def list_api_clients() -> list[dict[str, Any]]:
 
 
 @router.post("", status_code=201)
-def create_api_client(payload: ApiClientCreateRequest) -> dict[str, Any]:
+def create_api_client(
+    payload: ApiClientCreateRequest,
+    actor: dict[str, Any] = Depends(require_roles("superadmin")),
+) -> dict[str, Any]:
     token = secrets.token_urlsafe(32)
     token_hash = token_digest(token)
 
@@ -65,11 +68,17 @@ def create_api_client(payload: ApiClientCreateRequest) -> dict[str, Any]:
         result = connection.execute(
             text(
                 """
-                INSERT INTO api_clients (name, token_hash, is_active)
-                VALUES (:name, :token_hash, TRUE)
+                INSERT INTO api_clients (
+                    name, token_hash, is_active, created_by_user_id
+                )
+                VALUES (:name, :token_hash, TRUE, :created_by_user_id)
                 """
             ),
-            {"name": payload.name, "token_hash": token_hash},
+            {
+                "name": payload.name,
+                "token_hash": token_hash,
+                "created_by_user_id": actor["id"],
+            },
         )
         client_id = int(result.lastrowid)
         client = connection.execute(

@@ -1,4 +1,5 @@
 from datetime import UTC, datetime, timedelta
+import hashlib
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -48,6 +49,45 @@ def _secret_key() -> str:
             detail="Authentication is not configured. Set JWT_SECRET_KEY.",
         )
     return value
+
+
+def token_digest(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def get_authenticated_api_client(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+) -> dict[str, Any]:
+    if credentials is None:
+        raise _unauthorized()
+
+    token_hash = token_digest(credentials.credentials)
+    with get_engine().begin() as connection:
+        client = connection.execute(
+            text(
+                """
+                SELECT id, name
+                FROM api_clients
+                WHERE token_hash = :token_hash AND is_active = TRUE
+                """
+            ),
+            {"token_hash": token_hash},
+        ).mappings().first()
+        if client is None:
+            raise _unauthorized()
+
+        connection.execute(
+            text(
+                """
+                UPDATE api_clients
+                SET last_used_at = CURRENT_TIMESTAMP(6)
+                WHERE id = :client_id
+                """
+            ),
+            {"client_id": client["id"]},
+        )
+
+    return {"id": int(client["id"]), "name": client["name"]}
 
 
 def hash_password(password: str) -> str:

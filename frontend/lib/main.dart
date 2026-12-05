@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'api/citas_api.dart';
 import 'screens/auth_screens.dart';
-import 'screens/booking_screen.dart';
+import 'screens/planner_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -109,7 +109,7 @@ class _CitasMotosAppState extends State<CitasMotosApp> {
         onPasswordChanged: _setUser,
       );
     }
-    return BookingScreen(
+    return PlannerScreen(
       api: _api,
       user: user,
       onLogout: _logout,

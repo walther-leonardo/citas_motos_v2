@@ -136,13 +136,15 @@ class _CitasMotosAppState extends State<CitasMotosApp> {
           ),
         ],
       );
-      return Row(children: [
-        navigation,
-        const VerticalDivider(width: 1),
-        Expanded(child: selected == 0
-          ? PlannerScreen(api: _api, user: user, onLogout: _logout)
-          : ScheduleAdminScreen(api: _api)),
-      ]);
+      return Scaffold(
+        body: Row(children: [
+          navigation,
+          const VerticalDivider(width: 1),
+          Expanded(child: selected == 0
+            ? PlannerScreen(api: _api, user: user, onLogout: _logout)
+            : ScheduleAdminScreen(api: _api)),
+        ]),
+      );
     });
   }
 }

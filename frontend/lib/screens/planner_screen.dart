@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../api/citas_api.dart';
 import 'appointment_edit_dialog.dart';
+import 'appointment_search_dialog.dart';
 import 'booking_screen.dart';
 
 class PlannerScreen extends StatefulWidget {
@@ -169,13 +170,29 @@ class _PlannerScreenState extends State<PlannerScreen> {
     }
   }
 
+  Future<void> _searchAppointments() async {
+    if (_busy || _dialogOpen) return;
+    _dialogOpen = true;
+    try {
+      final appointment = await showDialog<PlannerAppointment>(
+        context: context,
+        builder: (_) => AppointmentSearchDialog(api: widget.api),
+      );
+      if (!mounted || appointment == null) return;
+      _dialogOpen = false;
+      await _details(appointment);
+    } finally {
+      _dialogOpen = false;
+    }
+  }
+
   Future<void> _details(PlannerAppointment appointment) async {
     if (_busy || _dialogOpen || _loading) return;
     _dialogOpen = true;
     final action = await showDialog<String>(
         context: context,
         builder: (context) => AlertDialog(
-              title: Text('${appointment.plate} · Cita #${appointment.id}'),
+              title: Text('${appointment.plate} � Cita #${appointment.id}'),
               content: SizedBox(
                   width: 500,
                   child: SingleChildScrollView(
@@ -184,14 +201,14 @@ class _PlannerScreenState extends State<PlannerScreen> {
                 TextButton(
                     onPressed: () => Navigator.pop(context),
                     child: const Text('Cerrar')),
-                TextButton.icon(
+                if (appointment.text('status') == 'scheduled') TextButton.icon(
                     onPressed: () => Navigator.pop(context, 'cancel'),
                     icon: const Icon(Icons.delete_outline),
                     label: const Text('Cancelar cita')),
-                OutlinedButton(
+                if (appointment.text('status') == 'scheduled') OutlinedButton(
                     onPressed: () => Navigator.pop(context, 'move'),
                     child: const Text('Reprogramar')),
-                FilledButton(
+                if (appointment.text('status') == 'scheduled') FilledButton(
                     onPressed: () => Navigator.pop(context, 'edit'),
                     child: const Text('Editar datos')),
               ],
@@ -221,12 +238,12 @@ class _PlannerScreenState extends State<PlannerScreen> {
     final accepted = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-              title: Text('¿Cancelar cita #${appointment.id}?'),
+              title: Text('�Cancelar cita #${appointment.id}?'),
               content: SizedBox(
                   width: 420,
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
                     Text(
-                        '${appointment.plate} · ${appointment.date} · ${appointment.time}\nSe liberará el cupo y la cita quedará en el historial.'),
+                        '${appointment.plate} � ${appointment.date} � ${appointment.time}\nSe liberar� el cupo y la cita quedar� en el historial.'),
                     const SizedBox(height: 16),
                     TextField(
                         controller: reason,
@@ -288,7 +305,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
         builder: (context) => AlertDialog(
               title: Text('Reprogramar ${appointment.plate}'),
               content: Text(
-                  'De ${appointment.date} ${appointment.time}\na ${branch.name} · ${plannerDate(date)} $time.\n\nSe creará una nueva cita vinculada a la anterior.'),
+                  'De ${appointment.date} ${appointment.time}\na ${branch.name} � ${plannerDate(date)} $time.\n\nSe crear� una nueva cita vinculada a la anterior.'),
               actions: [
                 TextButton(
                     onPressed: () => Navigator.pop(context, false),
@@ -326,13 +343,13 @@ class _PlannerScreenState extends State<PlannerScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
-          title: Text('Planner · ${_branch?.name ?? 'Citas Motos'}'),
+          title: Text('Planner � ${_branch?.name ?? 'Citas Motos'}'),
           actions: [
             Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Center(child: Text(widget.user.displayName))),
             IconButton(
-                tooltip: 'Cerrar sesión',
+                tooltip: 'Cerrar sesi�n',
                 onPressed: _busy || _dialogOpen ? null : widget.onLogout,
                 icon: const Icon(Icons.logout)),
           ],
@@ -371,12 +388,16 @@ class _PlannerScreenState extends State<PlannerScreen> {
                       icon: const Icon(Icons.add),
                       label: const Text('Nueva cita')),
                   OutlinedButton.icon(
+                      onPressed: _busy || _dialogOpen ? null : _searchAppointments,
+                      icon: const Icon(Icons.search),
+                      label: const Text('Buscar citas')),
+                  OutlinedButton.icon(
                       onPressed: _loading || _busy ? null : _refresh,
                       icon: const Icon(Icons.refresh),
                       label: const Text('Actualizar')),
                   _trash(),
                   const Text(
-                      'Verde: cita · Ámbar: reserva temporal · Blanco: libre',
+                      'Verde: cita � �mbar: reserva temporal � Blanco: libre',
                       style: TextStyle(fontSize: 12)),
                 ],
               )),
@@ -401,7 +422,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
               child: _data == null
                   ? Center(
                       child: Text(_loading
-                          ? 'Cargando planner…'
+                          ? 'Cargando planner.'
                           : 'No se pudo cargar el planner.'))
                   : AbsorbPointer(
                       absorbing: _loading || _busy, child: _grid())),
@@ -554,7 +575,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
   }
 
   String _weekday(DateTime d) =>
-      const ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'][d.weekday - 1];
+      const ['Lun', 'Mar', 'Mi�', 'Jue', 'Vie', 'S�b', 'Dom'][d.weekday - 1];
 
   Widget _slotCell(PlannerDay day, PlannerSlot? slot) {
     if (slot == null)
@@ -578,7 +599,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
     for (var i = 0; i < slot.free; i++) {
       cells.add(_freeCell(day, slot));
     }
-    if (cells.isEmpty) cells.add(_tile('—', Colors.grey.shade200));
+    if (cells.isEmpty) cells.add(_tile('-', Colors.grey.shade200));
     return Row(children: [for (final c in cells) Expanded(child: c)]);
   }
 
@@ -628,7 +649,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
   Widget _freeCell(PlannerDay day, PlannerSlot slot) {
     if (!slot.bookable)
       return Tooltip(
-          message: 'Horario pasado.', child: _tile('—', Colors.grey.shade100));
+          message: 'Horario pasado.', child: _tile('-', Colors.grey.shade100));
     return DragTarget<PlannerAppointment>(
       onWillAcceptWithDetails: (details) =>
           !_busy &&
@@ -639,12 +660,12 @@ class _PlannerScreenState extends State<PlannerScreen> {
           _move(details.data, _branch!, day.date, slot.time),
       builder: (context, candidates, rejected) => Tooltip(
         message:
-            'Doble clic para agendar · ${plannerDate(day.date)} ${slot.time}',
+            'Doble clic para agendar � ${plannerDate(day.date)} ${slot.time}',
         child: MouseRegion(
           cursor: SystemMouseCursors.click,
           child: GestureDetector(
             onDoubleTap: () => _book(date: day.date, time: slot.time),
-            child: _tile(candidates.isEmpty ? '+' : 'Mover aquí',
+            child: _tile(candidates.isEmpty ? '+' : 'Mover aqu�',
                 candidates.isEmpty ? Colors.white : Colors.blue.shade100),
           ),
         ),
@@ -781,3 +802,4 @@ class _DestinationDialogState extends State<_DestinationDialog> {
         ],
       );
 }
+

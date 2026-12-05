@@ -354,6 +354,14 @@ class CitasApi {
         query: {'branch_id': '$branchId'},
       ));
 
+  Future<AppointmentSearchPage> searchAppointments(String query,
+      {int limit = 20, int offset = 0}) async =>
+      AppointmentSearchPage.fromJson(await _send(
+        'GET',
+        '/api/v1/appointments/search',
+        query: {'query': query, 'limit': '$limit', 'offset': '$offset'},
+      ));
+
   Future<void> cancelAppointment(int id, String? reason) async {
     await _send('POST', '/api/v1/appointments/$id/cancel',
         body: {'cancellation_reason': reason});
@@ -432,7 +440,7 @@ class CitasApi {
 
     final decoded = jsonDecode(utf8.decode(response.bodyBytes));
     if (decoded is Map<String, dynamic>) return decoded;
-    throw const ApiException(500, 'El API devolvió una respuesta inesperada.');
+    throw const ApiException(500, 'El API devolvi� una respuesta inesperada.');
   }
 
   Future<List<Map<String, dynamic>>> _sendList(
@@ -455,7 +463,7 @@ class CitasApi {
     final decoded = jsonDecode(utf8.decode(response.bodyBytes));
     if (decoded is! List) {
       throw const ApiException(
-          500, 'El API devolvió una respuesta inesperada.');
+          500, 'El API devolvi� una respuesta inesperada.');
     }
     return decoded.cast<Map<String, dynamic>>();
   }
@@ -505,18 +513,35 @@ class PlannerAppointment {
   String get date => text('scheduled_date');
   String get time => text('scheduled_time').substring(0, 5);
   String get summary => [
-        'Cita #$id · $plate',
-        '$date · $time',
+        'Cita #$id � $plate',
+        if (text('branch_name').isNotEmpty) 'Sede: ${text('branch_name')}',
+        '$date � $time',
+        if (text('status').isNotEmpty) 'Estado: ${text('status')}',
+        if (text('rescheduled_from_appointment_id').isNotEmpty)
+          'Reprogramada desde cita #${text('rescheduled_from_appointment_id')}',
         'Cliente: ${text('customer_name')}',
-        'Teléfono: ${text('phone')}',
+        'Tel�fono: ${text('phone')}',
         'DNI: ${text('document_number')}',
         'Correo: ${text('email')}',
-        'Vehículo: ${text('vehicle_model')} ${text('vehicle_type')}',
+        'Veh�culo: ${text('vehicle_model')} ${text('vehicle_type')}',
         [for (var i = 1; i <= 3; i++) text('service_level_${i}_snapshot')]
             .where((s) => s.isNotEmpty)
-            .join(' → '),
+            .join('  '),
         if (text('comments').isNotEmpty) 'Comentarios: ${text('comments')}',
       ].join('\n');
+}
+
+class AppointmentSearchPage {
+  AppointmentSearchPage.fromJson(Map<String, dynamic> json)
+      : items = (json['items'] as List)
+            .map((item) => PlannerAppointment(item as Map<String, dynamic>))
+            .toList(growable: false),
+        total = (json['total'] as num).toInt(),
+        hasMore = json['has_more'] as bool;
+
+  final List<PlannerAppointment> items;
+  final int total;
+  final bool hasMore;
 }
 
 class PlannerSlot {
@@ -556,3 +581,4 @@ class PlannerData {
             .toList();
   final List<PlannerDay> days;
 }
+

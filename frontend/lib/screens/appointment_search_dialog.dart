@@ -118,7 +118,7 @@ class _AppointmentSearchDialogState extends State<AppointmentSearchDialog> {
                               color: cardColor,
                               child: ExpansionTile(
                                 title: Text('${item.plate} · ${item.text('customer_name')} · #${item.id}'),
-                                subtitle: Text('${item.text('service_level_2_snapshot')} · ${item.text('service_level_3_snapshot')} · ${item.date} ${item.time} · $status'),
+                                subtitle: Text('${item.text('service_level_2_snapshot')} · ${item.text('service_level_3_snapshot')} · ${item.date} · $status'),
                                 childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                                 expandedCrossAxisAlignment: CrossAxisAlignment.start,
                                 children: [

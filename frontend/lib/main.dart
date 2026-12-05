@@ -1,0 +1,150 @@
+import 'package:flutter/material.dart';
+
+import 'api/citas_api.dart';
+import 'screens/auth_screens.dart';
+import 'screens/planner_screen.dart';
+import 'screens/schedule_admin_screen.dart';
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const CitasMotosApp());
+}
+
+class CitasMotosApp extends StatefulWidget {
+  const CitasMotosApp({super.key});
+
+  @override
+  State<CitasMotosApp> createState() => _CitasMotosAppState();
+}
+
+class _CitasMotosAppState extends State<CitasMotosApp> {
+  late final CitasApi _api;
+  ApiUser? _user;
+  bool _starting = true;
+  int _page = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _api = CitasApi();
+    _restoreSession();
+  }
+
+  Future<void> _restoreSession() async {
+    try {
+      await _api.restoreSession();
+      if (_api.hasSession) {
+        _user = await _api.currentUser();
+      }
+    } catch (_) {
+      await _api.logout();
+    } finally {
+      if (mounted) setState(() => _starting = false);
+    }
+  }
+
+  void _setUser(ApiUser user) {
+    setState(() => _user = user);
+  }
+
+  Future<void> _logout() async {
+    await _api.logout();
+    if (mounted) setState(() => _user = null);
+  }
+
+  @override
+  void dispose() {
+    _api.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const green = Color(0xFF2D8A63);
+    final colorScheme = ColorScheme.fromSeed(
+      seedColor: green,
+      surface: Colors.white,
+      brightness: Brightness.light,
+    ).copyWith(primary: green, secondary: const Color(0xFF1769AA));
+
+    return MaterialApp(
+      title: 'Citas Motos',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        useMaterial3: true,
+        colorScheme: colorScheme,
+        scaffoldBackgroundColor: const Color(0xFFF7F9FB),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Colors.white,
+          surfaceTintColor: Colors.transparent,
+        ),
+        inputDecorationTheme: InputDecorationTheme(
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+          filled: true,
+          fillColor: Colors.white,
+        ),
+        cardTheme: CardThemeData(
+          color: Colors.white,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+            side: const BorderSide(color: Color(0xFFE5E7EB)),
+          ),
+        ),
+      ),
+      home: _buildHome(),
+    );
+  }
+
+  Widget _buildHome() {
+    if (_starting) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+    final user = _user;
+    if (user == null) {
+      return LoginScreen(api: _api, onAuthenticated: _setUser);
+    }
+    if (user.mustChangePassword) {
+      return PasswordChangeScreen(
+        api: _api,
+        user: user,
+        onPasswordChanged: _setUser,
+      );
+    }
+    final admin = user.role == 'supervisor' || user.role == 'superadmin';
+    final selected = admin ? _page : 0;
+    return LayoutBuilder(builder: (context, constraints) {
+      final wide = constraints.maxWidth >= 1000;
+      final navigation = NavigationRail(
+        extended: wide,
+        selectedIndex: selected,
+        labelType: wide ? NavigationRailLabelType.none : NavigationRailLabelType.all,
+        backgroundColor: Colors.white,
+        onDestinationSelected: (index) => setState(() => _page = index),
+        destinations: [
+          const NavigationRailDestination(
+            icon: Icon(Icons.calendar_view_week_outlined),
+            selectedIcon: Icon(Icons.calendar_view_week),
+            label: Text('Planner'),
+          ),
+          if (admin) const NavigationRailDestination(
+            icon: Icon(Icons.tune_outlined),
+            selectedIcon: Icon(Icons.tune),
+            label: Text('Horarios'),
+          ),
+        ],
+      );
+      return Scaffold(
+        body: Row(children: [
+          navigation,
+          const VerticalDivider(width: 1),
+          Expanded(child: selected == 0
+            ? PlannerScreen(api: _api, user: user, onLogout: _logout)
+            : ScheduleAdminScreen(api: _api)),
+        ]),
+      );
+    });
+  }
+}

@@ -1,7 +1,7 @@
 # Plan de actualización — Citas de motos v2
 
-**Estado:** planificación funcional y técnica; no se ha iniciado la implementación.  
-**Actualizado:** 2026-11-27
+**Estado:** base TiDB, conexión API–TiDB, catálogo/sedes, disponibilidad, ciclo de citas y consulta de call center verificados localmente por el usuario. El usuario validó login y creación desde Flutter Web, con reducción del cupo. El planner en malla por sede está implementado en `feature/v2-foundation`; falta validación integrada en Chrome.  
+**Actualizado:** 2026-12-05
 
 ## Objetivo
 
@@ -81,8 +81,10 @@ Se usarán tres roles:
 
 - No migrar usuarios antiguos. Crear las cuentas una por una para el personal vigente.
 - La primera cuenta de Superadministrador será la de Walther.
-- El administrador asigna una clave temporal; al primer ingreso, el usuario debe establecer su propia clave.
-- Guardar contraseñas con hash seguro; no mediante cifrado reversible. Usar HTTPS.
+- El sistema genera una clave temporal al crear o restablecer una cuenta; el administrador la comparte con el usuario, quien debe establecer su propia clave al primer ingreso.
+- Guardar contraseñas con hash Argon2; no mediante cifrado reversible. Usar HTTPS.
+- La API emite bearer tokens de jornada (8 horas); cambiar o restablecer una clave, o desactivar la cuenta, invalida los tokens previos.
+- El primer superadministrador se crea con un comando local de bootstrap, permitido solo cuando no hay usuarios.
 - No usar correo ni factores de autenticación para restablecer claves; el administrador las restablece.
 - La autenticación del API de consulta para call center será sencilla y de solo lectura.
 - En la base nueva se declararán llaves foráneas para relaciones claras. En registros históricos se conservarán como texto los nombres de usuarios y otros datos que no correspondan a cuentas nuevas.
@@ -140,12 +142,12 @@ La pantalla interna de superadministrador será de consulta. El monto, alertas y
 
 ## Fases
 
-1. **Diagnóstico y muestra:** terminar mapeo de las tablas de citas, validar datos anonimizados, revisar relaciones y reglas de cupo.
-2. **Diseño:** cerrar modelo MySQL con llaves foráneas, contratos API, roles, catálogo y configuración de calendario.
-3. **MVP:** API, login, catálogo, disponibilidad, reserva temporal y validación final, agenda, búsqueda, planner y administración.
-4. **Migración:** importar historial disponible de citas; revisar conteos, IDs, estados, servicios históricos y datos no migrados.
-5. **Piloto y corte:** validar con teleoperadoras, migrar cambios finales, activar v2 y luego retirar Azure.
-6. **Operación:** configurar alertas, revisar costos y documentar respaldos, restauración y soporte.
+1. **Diagnóstico y mapeo (completado):** se revisaron DDL, muestras anonimizadas y conteos agregados. Se confirmó el enlace uno a uno de las 82,994 citas con el planner más una fila calendario huérfana; se identificaron cuatro sedes usadas en citas, aunque el catálogo legacy solo enumera dos; se confirmó el horario legacy global de 15 minutos y la necesidad operativa actual de 20. Las cuatro sedes (Panama, San Miguel, SM MML y Surquillo) quedaron confirmadas como activas. El campo `Nveh` es heterogéneo y no se mapeará como tipo de vehículo.
+2. **Diseño y base de desarrollo (completados para el esquema inicial):** modelo relacional en `docs/ESQUEMA_BASE_DATOS_V2.md`; DDL y catálogo SAP aplicados en TiDB Starter de desarrollo. Verificados: cuatro sedes, tres roles, 4/17/140 elementos de catálogo y 19 llaves foráneas. Las citas nuevas requerirán los tres niveles SAP. Pendiente confirmar horarios de apertura/cierre por sede.
+3. **API y MVP (en curso):** conexión SQLAlchemy/TLS a TiDB, sedes/catálogo, respuesta 409 sin horario, inicio de sesión y disponibilidad con intervalo de 20 minutos/capacidad dos están verificados localmente. La rama incluye cambio de clave, usuarios/roles, horarios versionados y cierres; además, holds de cinco minutos, creación transaccional con revalidación de cupo, snapshots SAP y auditoría, cancelación que conserva historial, búsqueda paginada, reprogramación que crea un ID nuevo y vincula la cita anterior, y edición que conserva el ID con auditoría. El ciclo hold → creación → cancelación y liberación de cupo, búsqueda, reprogramación y edición se verificaron localmente. También está implementada la consulta de solo lectura `/api/v1/integrations/call-center/appointments`, con filtros independientes, cancelaciones incluidas por defecto, paginación y credenciales bearer de API client administradas por el superadministrador; el usuario validó la respuesta y los registros reprogramados. El usuario también validó edición y cancelación. Falta revisión local de la administración de horarios y credenciales.
+4. **Web Flutter (en curso):** login y creación con reducción de cupo validados por el usuario. Implementado planner principal por sede con hoy y los próximos 14 días, fechas en columnas, horas en filas y casillas por cupo; verde con placa para citas, ámbar para holds y blanco para cupos libres. Hover muestra detalles; doble clic libre abre creación con sede/fecha/hora y hold; doble clic ocupado abre detalle y acciones de edición, reprogramación (incluido cambio de sede) y cancelación. Arrastrar dentro de la sede confirma reprogramación; tacho confirma cancelación con motivo opcional. API `/api/v1/planner` obtiene la ventana en una conexión con consultas acotadas; conserva citas pasadas o fuera del horario vigente. Actualización manual y tras operaciones; se revalida el cupo en servidor al guardar. Corregida liberación del hold al cambiar servicio. Analizador Dart sin incidencias y siete comprobaciones aisladas de API aprobadas; pendiente prueba integrada Chrome/TiDB. La pantalla de horarios y cierres por sede conecta con los endpoints de administración, permite vigencia, tramos 15/20/30, capacidad y apertura diferenciada de sábado. Tema visual claro y navegación lateral por rol incorporados; el analizador Dart terminó sin incidencias. Pendiente validar la pantalla contra TiDB. Búsqueda e historial implementados en Flutter: placa, DNI, teléfono o nombre, resultados paginados recientes, detalle e historial por placa; desde nueva cita se pueden recuperar los datos de contacto y vehículo de una cita previa para corregirlos antes de guardar. Pendiente validación integrada en Chrome/TiDB. Siguiente: administración de usuarios/catálogo y exportación.
+5. **Migración:** importar el historial disponible de citas; revisar conteos, IDs, estados, servicios históricos y datos no migrados.
+6. **Piloto, corte y operación:** validar con teleoperadoras, migrar cambios finales, activar v2 y retirar Azure después de validar; configurar alertas de gasto y documentar respaldos, restauración y soporte.
 
 ## Riesgos y decisiones de control
 

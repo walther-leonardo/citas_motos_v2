@@ -440,7 +440,7 @@ class CitasApi {
 
     final decoded = jsonDecode(utf8.decode(response.bodyBytes));
     if (decoded is Map<String, dynamic>) return decoded;
-    throw const ApiException(500, 'El API devolvi� una respuesta inesperada.');
+    throw const ApiException(500, 'El API devolvió una respuesta inesperada.');
   }
 
   Future<List<Map<String, dynamic>>> _sendList(
@@ -463,7 +463,7 @@ class CitasApi {
     final decoded = jsonDecode(utf8.decode(response.bodyBytes));
     if (decoded is! List) {
       throw const ApiException(
-          500, 'El API devolvi� una respuesta inesperada.');
+          500, 'El API devolvió una respuesta inesperada.');
     }
     return decoded.cast<Map<String, dynamic>>();
   }
@@ -513,17 +513,17 @@ class PlannerAppointment {
   String get date => text('scheduled_date');
   String get time => text('scheduled_time').substring(0, 5);
   String get summary => [
-        'Cita #$id � $plate',
+        'Cita #$id · $plate',
         if (text('branch_name').isNotEmpty) 'Sede: ${text('branch_name')}',
-        '$date � $time',
+        '$date · $time',
         if (text('status').isNotEmpty) 'Estado: ${text('status')}',
         if (text('rescheduled_from_appointment_id').isNotEmpty)
           'Reprogramada desde cita #${text('rescheduled_from_appointment_id')}',
         'Cliente: ${text('customer_name')}',
-        'Tel�fono: ${text('phone')}',
+        'Teléfono: ${text('phone')}',
         'DNI: ${text('document_number')}',
         'Correo: ${text('email')}',
-        'Veh�culo: ${text('vehicle_model')} ${text('vehicle_type')}',
+        'Vehículo: ${text('vehicle_model')} ${text('vehicle_type')}',
         [for (var i = 1; i <= 3; i++) text('service_level_${i}_snapshot')]
             .where((s) => s.isNotEmpty)
             .join('  '),

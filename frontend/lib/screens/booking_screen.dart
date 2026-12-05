@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../api/citas_api.dart';
+import 'appointment_search_dialog.dart';
 
 class BookingScreen extends StatefulWidget {
   const BookingScreen({
@@ -190,7 +191,7 @@ class _BookingScreenState extends State<BookingScreen> {
           setState(() {
             _secondsLeft = 0;
             _slot = null;
-            _error = 'La reserva temporal venció. Elige nuevamente el horario.';
+            _error = 'La reserva temporal venci�. Elige nuevamente el horario.';
           });
           _loadAvailability();
         } else {
@@ -323,8 +324,31 @@ class _BookingScreenState extends State<BookingScreen> {
     }
   }
 
+  Future<void> _reuseCustomerDetails() async {
+    if (_saving) return;
+    final previous = await showDialog<PlannerAppointment>(
+      context: context,
+      builder: (_) => AppointmentSearchDialog(
+        api: widget.api,
+        selectLabel: 'Usar datos en nueva cita',
+      ),
+    );
+    if (!mounted || previous == null) return;
+    _plate.text = previous.plate;
+    _name.text = previous.text('customer_name');
+    _document.text = previous.text('document_number');
+    _phone.text = previous.text('phone');
+    _email.text = previous.text('email');
+    _model.text = previous.text('vehicle_model');
+    _vehicleType.text = previous.text('vehicle_type');
+    _formKey.currentState?.validate();
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      content: Text('Datos cargados. Confirma y corrige lo necesario antes de agendar.'),
+    ));
+  }
+
   String _message(Object e) =>
-      e is ApiException ? e.message : 'Ocurrió un error inesperado.';
+      e is ApiException ? e.message : 'Ocurri� un error inesperado.';
   String _dateText(DateTime d) =>
       '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}';
   String _timeText(String s) => s.substring(0, 5);
@@ -340,7 +364,7 @@ class _BookingScreenState extends State<BookingScreen> {
               child: Center(child: Text(widget.user.displayName))),
           if (!widget.closeOnCreated)
             IconButton(
-                tooltip: 'Cerrar sesión',
+                tooltip: 'Cerrar sesi�n',
                 onPressed: _saving ? null : widget.onLogout,
                 icon: const Icon(Icons.logout)),
         ],
@@ -427,7 +451,7 @@ class _BookingScreenState extends State<BookingScreen> {
                                   if (!_availability!.isOpen)
                                     _ErrorBox(
                                         text: _availability!.reason ??
-                                            'La sede está cerrada en esta fecha.'),
+                                            'La sede est� cerrada en esta fecha.'),
                                   if (_availability!.isOpen &&
                                       _availability!.slots
                                           .where((s) => s.available)
@@ -441,7 +465,7 @@ class _BookingScreenState extends State<BookingScreen> {
                                           .where((s) => s.available)
                                           .map((s) => ChoiceChip(
                                                 label: Text(
-                                                    '${_timeText(s.startTime)} · ${s.availableSpaces} cupo(s)'),
+                                                    '${_timeText(s.startTime)} � ${s.availableSpaces} cupo(s)'),
                                                 selected: _slot?.startTime ==
                                                     s.startTime,
                                                 onSelected: _saving
@@ -454,7 +478,7 @@ class _BookingScreenState extends State<BookingScreen> {
                                   Padding(
                                       padding: const EdgeInsets.only(top: 12),
                                       child: Text(
-                                          'Horario reservado · ${(_secondsLeft ~/ 60).toString().padLeft(2, '0')}:${(_secondsLeft % 60).toString().padLeft(2, '0')} restantes',
+                                          'Horario reservado � ${(_secondsLeft ~/ 60).toString().padLeft(2, '0')}:${(_secondsLeft % 60).toString().padLeft(2, '0')} restantes',
                                           style: TextStyle(
                                               color: Theme.of(context)
                                                   .colorScheme
@@ -475,6 +499,12 @@ class _BookingScreenState extends State<BookingScreen> {
                                         style: Theme.of(context)
                                             .textTheme
                                             .titleLarge),
+                                     const SizedBox(height: 8),
+                                     TextButton.icon(
+                                       onPressed: _saving ? null : _reuseCustomerDetails,
+                                       icon: const Icon(Icons.person_search),
+                                       label: const Text('Buscar cliente o cita anterior'),
+                                     ),
                                     const SizedBox(height: 16),
                                     LayoutBuilder(builder: (context, box) {
                                       final wide = box.maxWidth > 700;
@@ -491,7 +521,7 @@ class _BookingScreenState extends State<BookingScreen> {
                                                 required: true,
                                                 width:
                                                     wide ? 330 : box.maxWidth),
-                                            _field(_phone, 'Teléfono *',
+                                            _field(_phone, 'Tel�fono *',
                                                 required: true,
                                                 width:
                                                     wide ? 330 : box.maxWidth),
@@ -505,7 +535,7 @@ class _BookingScreenState extends State<BookingScreen> {
                                                 width:
                                                     wide ? 330 : box.maxWidth),
                                             _field(_vehicleType,
-                                                'Tipo de vehículo',
+                                                'Tipo de veh�culo',
                                                 width:
                                                     wide ? 330 : box.maxWidth),
                                           ]);
@@ -545,7 +575,7 @@ class _BookingScreenState extends State<BookingScreen> {
                                               : const Icon(
                                                   Icons.event_available),
                                           label: Text(_saving
-                                              ? 'Procesando…'
+                                              ? 'Procesando.'
                                               : 'Confirmar cita'),
                                         )),
                                   ],
@@ -583,7 +613,7 @@ class _BookingScreenState extends State<BookingScreen> {
             .map((s) => DropdownMenuItem(value: s, child: Text(s.name)))
             .toList(),
         onChanged: onChanged,
-        validator: (v) => v == null ? 'Selecciona una opción.' : null,
+        validator: (v) => v == null ? 'Selecciona una opci�n.' : null,
       );
 }
 
@@ -604,3 +634,4 @@ class _ErrorBox extends StatelessWidget {
                 color: Theme.of(context).colorScheme.onErrorContainer)),
       );
 }
+

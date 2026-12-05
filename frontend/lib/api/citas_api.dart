@@ -327,6 +327,26 @@ class CitasApi {
     return AppointmentCreated.fromJson(data);
   }
 
+  Future<List<Map<String, dynamic>>> getSchedules(int branchId) =>
+      _sendList('GET', '/api/v1/admin/branches/$branchId/schedules');
+
+  Future<void> saveSchedule(int branchId, Map<String, dynamic> payload) async {
+    await _send('PUT', '/api/v1/admin/branches/$branchId/schedule', body: payload);
+  }
+
+  Future<List<Map<String, dynamic>>> getClosures(int branchId) =>
+      _sendList('GET', '/api/v1/admin/branches/$branchId/closures');
+
+  Future<void> addClosure(int branchId, String date, String? reason) async {
+    await _send('POST', '/api/v1/admin/branches/$branchId/closures',
+        body: {'closure_date': date, 'reason': reason});
+  }
+
+  Future<void> deleteClosure(int branchId, int closureId) async {
+    await _send('DELETE', '/api/v1/admin/branches/$branchId/closures/$closureId',
+        expectedEmptyResponse: true);
+  }
+
   Future<PlannerData> getPlanner(int branchId) async =>
       PlannerData.fromJson(await _send(
         'GET',
@@ -380,6 +400,10 @@ class CitasApi {
             headers: headers,
             body: body == null ? null : jsonEncode(body),
           );
+          break;
+        case 'PUT':
+          response = await _http.put(uri, headers: headers,
+              body: body == null ? null : jsonEncode(body));
           break;
         case 'PATCH':
           response = await _http.patch(

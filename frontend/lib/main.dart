@@ -78,7 +78,7 @@ class _CitasMotosAppState extends State<CitasMotosApp> {
           backgroundColor: Colors.white,
           surfaceTintColor: Colors.transparent,
         ),
-        inputDecorationTheme: const InputDecorationTheme(
+        inputDecorationTheme: InputDecorationTheme(
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
           filled: true,
           fillColor: Colors.white,

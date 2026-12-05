@@ -60,12 +60,16 @@ class _CitasMotosAppState extends State<CitasMotosApp> {
 
   @override
   Widget build(BuildContext context) {
-    const green = Color(0xFF2D8A63);
+    const green = Color(0xFF34A853);
     final colorScheme = ColorScheme.fromSeed(
       seedColor: green,
       surface: Colors.white,
       brightness: Brightness.light,
-    ).copyWith(primary: green, secondary: const Color(0xFF1769AA));
+    ).copyWith(
+      primary: green,
+      onPrimary: const Color(0xFF102B1A),
+      secondary: const Color(0xFF4285F4),
+    );
 
     return MaterialApp(
       title: 'Citas Motos',

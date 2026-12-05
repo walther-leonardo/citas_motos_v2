@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'api/citas_api.dart';
 import 'screens/auth_screens.dart';
 import 'screens/planner_screen.dart';
+import 'screens/schedule_admin_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -20,6 +21,7 @@ class _CitasMotosAppState extends State<CitasMotosApp> {
   late final CitasApi _api;
   ApiUser? _user;
   bool _starting = true;
+  int _page = 0;
 
   @override
   void initState() {
@@ -58,10 +60,12 @@ class _CitasMotosAppState extends State<CitasMotosApp> {
 
   @override
   Widget build(BuildContext context) {
-    const hondaRed = Color(0xFFCC0000);
-    final colorScheme = ColorScheme.fromSeed(seedColor: hondaRed).copyWith(
-      primary: hondaRed,
-    );
+    const green = Color(0xFF2D8A63);
+    final colorScheme = ColorScheme.fromSeed(
+      seedColor: green,
+      surface: Colors.white,
+      brightness: Brightness.light,
+    ).copyWith(primary: green, secondary: const Color(0xFF1769AA));
 
     return MaterialApp(
       title: 'Citas Motos',
@@ -69,13 +73,13 @@ class _CitasMotosAppState extends State<CitasMotosApp> {
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: colorScheme,
-        scaffoldBackgroundColor: const Color(0xFFF6F7F8),
+        scaffoldBackgroundColor: const Color(0xFFF7F9FB),
         appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFFF6F7F8),
+          backgroundColor: Colors.white,
           surfaceTintColor: Colors.transparent,
         ),
         inputDecorationTheme: const InputDecorationTheme(
-          border: OutlineInputBorder(),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
           filled: true,
           fillColor: Colors.white,
         ),
@@ -83,7 +87,7 @@ class _CitasMotosAppState extends State<CitasMotosApp> {
           color: Colors.white,
           elevation: 0,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(10),
             side: const BorderSide(color: Color(0xFFE5E7EB)),
           ),
         ),
@@ -109,10 +113,36 @@ class _CitasMotosAppState extends State<CitasMotosApp> {
         onPasswordChanged: _setUser,
       );
     }
-    return PlannerScreen(
-      api: _api,
-      user: user,
-      onLogout: _logout,
-    );
+    final admin = user.role == 'supervisor' || user.role == 'superadmin';
+    final selected = admin ? _page : 0;
+    return LayoutBuilder(builder: (context, constraints) {
+      final wide = constraints.maxWidth >= 1000;
+      final navigation = NavigationRail(
+        extended: wide,
+        selectedIndex: selected,
+        labelType: wide ? NavigationRailLabelType.none : NavigationRailLabelType.all,
+        backgroundColor: Colors.white,
+        onDestinationSelected: (index) => setState(() => _page = index),
+        destinations: [
+          const NavigationRailDestination(
+            icon: Icon(Icons.calendar_view_week_outlined),
+            selectedIcon: Icon(Icons.calendar_view_week),
+            label: Text('Planner'),
+          ),
+          if (admin) const NavigationRailDestination(
+            icon: Icon(Icons.tune_outlined),
+            selectedIcon: Icon(Icons.tune),
+            label: Text('Horarios'),
+          ),
+        ],
+      );
+      return Row(children: [
+        navigation,
+        const VerticalDivider(width: 1),
+        Expanded(child: selected == 0
+          ? PlannerScreen(api: _api, user: user, onLogout: _logout)
+          : ScheduleAdminScreen(api: _api)),
+      ]);
+    });
   }
 }

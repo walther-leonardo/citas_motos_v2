@@ -191,7 +191,7 @@ class _BookingScreenState extends State<BookingScreen> {
           setState(() {
             _secondsLeft = 0;
             _slot = null;
-            _error = 'La reserva temporal venci�. Elige nuevamente el horario.';
+            _error = 'La reserva temporal venció. Elige nuevamente el horario.';
           });
           _loadAvailability();
         } else {
@@ -348,7 +348,7 @@ class _BookingScreenState extends State<BookingScreen> {
   }
 
   String _message(Object e) =>
-      e is ApiException ? e.message : 'Ocurri� un error inesperado.';
+      e is ApiException ? e.message : 'Ocurrió un error inesperado.';
   String _dateText(DateTime d) =>
       '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}';
   String _timeText(String s) => s.substring(0, 5);
@@ -364,7 +364,7 @@ class _BookingScreenState extends State<BookingScreen> {
               child: Center(child: Text(widget.user.displayName))),
           if (!widget.closeOnCreated)
             IconButton(
-                tooltip: 'Cerrar sesi�n',
+                tooltip: 'Cerrar sesión',
                 onPressed: _saving ? null : widget.onLogout,
                 icon: const Icon(Icons.logout)),
         ],
@@ -451,7 +451,7 @@ class _BookingScreenState extends State<BookingScreen> {
                                   if (!_availability!.isOpen)
                                     _ErrorBox(
                                         text: _availability!.reason ??
-                                            'La sede est� cerrada en esta fecha.'),
+                                            'La sede está cerrada en esta fecha.'),
                                   if (_availability!.isOpen &&
                                       _availability!.slots
                                           .where((s) => s.available)
@@ -465,7 +465,7 @@ class _BookingScreenState extends State<BookingScreen> {
                                           .where((s) => s.available)
                                           .map((s) => ChoiceChip(
                                                 label: Text(
-                                                    '${_timeText(s.startTime)} � ${s.availableSpaces} cupo(s)'),
+                                                    '${_timeText(s.startTime)} · ${s.availableSpaces} cupo(s)'),
                                                 selected: _slot?.startTime ==
                                                     s.startTime,
                                                 onSelected: _saving
@@ -478,7 +478,7 @@ class _BookingScreenState extends State<BookingScreen> {
                                   Padding(
                                       padding: const EdgeInsets.only(top: 12),
                                       child: Text(
-                                          'Horario reservado � ${(_secondsLeft ~/ 60).toString().padLeft(2, '0')}:${(_secondsLeft % 60).toString().padLeft(2, '0')} restantes',
+                                          'Horario reservado · ${(_secondsLeft ~/ 60).toString().padLeft(2, '0')}:${(_secondsLeft % 60).toString().padLeft(2, '0')} restantes',
                                           style: TextStyle(
                                               color: Theme.of(context)
                                                   .colorScheme
@@ -521,7 +521,7 @@ class _BookingScreenState extends State<BookingScreen> {
                                                 required: true,
                                                 width:
                                                     wide ? 330 : box.maxWidth),
-                                            _field(_phone, 'Tel�fono *',
+                                            _field(_phone, 'Teléfono *',
                                                 required: true,
                                                 width:
                                                     wide ? 330 : box.maxWidth),
@@ -535,7 +535,7 @@ class _BookingScreenState extends State<BookingScreen> {
                                                 width:
                                                     wide ? 330 : box.maxWidth),
                                             _field(_vehicleType,
-                                                'Tipo de veh�culo',
+                                                'Tipo de vehículo',
                                                 width:
                                                     wide ? 330 : box.maxWidth),
                                           ]);
@@ -613,7 +613,7 @@ class _BookingScreenState extends State<BookingScreen> {
             .map((s) => DropdownMenuItem(value: s, child: Text(s.name)))
             .toList(),
         onChanged: onChanged,
-        validator: (v) => v == null ? 'Selecciona una opci�n.' : null,
+        validator: (v) => v == null ? 'Selecciona una opción.' : null,
       );
 }
 

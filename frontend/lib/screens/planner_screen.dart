@@ -192,7 +192,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
     final action = await showDialog<String>(
         context: context,
         builder: (context) => AlertDialog(
-              title: Text('${appointment.plate} � Cita #${appointment.id}'),
+              title: Text('${appointment.plate} · Cita #${appointment.id}'),
               content: SizedBox(
                   width: 500,
                   child: SingleChildScrollView(
@@ -238,12 +238,12 @@ class _PlannerScreenState extends State<PlannerScreen> {
     final accepted = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-              title: Text('�Cancelar cita #${appointment.id}?'),
+              title: Text('¿Cancelar cita #${appointment.id}?'),
               content: SizedBox(
                   width: 420,
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
                     Text(
-                        '${appointment.plate} � ${appointment.date} � ${appointment.time}\nSe liberar� el cupo y la cita quedar� en el historial.'),
+                        '${appointment.plate} · ${appointment.date} · ${appointment.time}\nSe liberará el cupo y la cita quedará en el historial.'),
                     const SizedBox(height: 16),
                     TextField(
                         controller: reason,
@@ -305,7 +305,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
         builder: (context) => AlertDialog(
               title: Text('Reprogramar ${appointment.plate}'),
               content: Text(
-                  'De ${appointment.date} ${appointment.time}\na ${branch.name} � ${plannerDate(date)} $time.\n\nSe crear� una nueva cita vinculada a la anterior.'),
+                  'De ${appointment.date} ${appointment.time}\na ${branch.name} · ${plannerDate(date)} $time.\n\nSe creará una nueva cita vinculada a la anterior.'),
               actions: [
                 TextButton(
                     onPressed: () => Navigator.pop(context, false),
@@ -343,13 +343,13 @@ class _PlannerScreenState extends State<PlannerScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
-          title: Text('Planner � ${_branch?.name ?? 'Citas Motos'}'),
+          title: Text('Planner · ${_branch?.name ?? 'Citas Motos'}'),
           actions: [
             Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Center(child: Text(widget.user.displayName))),
             IconButton(
-                tooltip: 'Cerrar sesi�n',
+                tooltip: 'Cerrar sesión',
                 onPressed: _busy || _dialogOpen ? null : widget.onLogout,
                 icon: const Icon(Icons.logout)),
           ],
@@ -397,7 +397,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
                       label: const Text('Actualizar')),
                   _trash(),
                   const Text(
-                      'Verde: cita � �mbar: reserva temporal � Blanco: libre',
+                      'Verde: cita · Ámbar: reserva temporal · Blanco: libre',
                       style: TextStyle(fontSize: 12)),
                 ],
               )),
@@ -575,7 +575,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
   }
 
   String _weekday(DateTime d) =>
-      const ['Lun', 'Mar', 'Mi�', 'Jue', 'Vie', 'S�b', 'Dom'][d.weekday - 1];
+      const ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'][d.weekday - 1];
 
   Widget _slotCell(PlannerDay day, PlannerSlot? slot) {
     if (slot == null)
@@ -660,12 +660,12 @@ class _PlannerScreenState extends State<PlannerScreen> {
           _move(details.data, _branch!, day.date, slot.time),
       builder: (context, candidates, rejected) => Tooltip(
         message:
-            'Doble clic para agendar � ${plannerDate(day.date)} ${slot.time}',
+            'Doble clic para agendar · ${plannerDate(day.date)} ${slot.time}',
         child: MouseRegion(
           cursor: SystemMouseCursors.click,
           child: GestureDetector(
             onDoubleTap: () => _book(date: day.date, time: slot.time),
-            child: _tile(candidates.isEmpty ? '+' : 'Mover aqu�',
+            child: _tile(candidates.isEmpty ? '+' : 'Mover aquí',
                 candidates.isEmpty ? Colors.white : Colors.blue.shade100),
           ),
         ),

@@ -129,8 +129,7 @@ class Availability {
         isOpen: json['is_open'] as bool,
         reason: json['reason'] as String?,
         intervalMinutes: (json['interval_minutes'] as num?)?.toInt(),
-        capacityPerInterval:
-            (json['capacity_per_interval'] as num?)?.toInt(),
+        capacityPerInterval: (json['capacity_per_interval'] as num?)?.toInt(),
         slots: (json['slots'] as List<dynamic>)
             .map((item) =>
                 AvailabilitySlot.fromJson(item as Map<String, dynamic>))
@@ -328,6 +327,30 @@ class CitasApi {
     return AppointmentCreated.fromJson(data);
   }
 
+  Future<PlannerData> getPlanner(int branchId) async =>
+      PlannerData.fromJson(await _send(
+        'GET',
+        '/api/v1/planner',
+        query: {'branch_id': '$branchId'},
+      ));
+
+  Future<void> cancelAppointment(int id, String? reason) async {
+    await _send('POST', '/api/v1/appointments/$id/cancel',
+        body: {'cancellation_reason': reason});
+  }
+
+  Future<AppointmentCreated> rescheduleAppointment(
+          int id, String holdId) async =>
+      AppointmentCreated.fromJson(await _send(
+        'POST',
+        '/api/v1/appointments/$id/reschedule',
+        body: {'hold_id': holdId},
+      ));
+
+  Future<void> updateAppointment(int id, Map<String, dynamic> payload) async {
+    await _send('PATCH', '/api/v1/appointments/$id', body: payload);
+  }
+
   Future<Map<String, dynamic>> _send(
     String method,
     String path, {
@@ -369,7 +392,8 @@ class CitasApi {
           response = await _http.delete(uri, headers: headers);
           break;
         default:
-          throw ArgumentError.value(method, 'method', 'Unsupported HTTP method');
+          throw ArgumentError.value(
+              method, 'method', 'Unsupported HTTP method');
       }
     } on http.ClientException catch (error) {
       throw ApiException(0, 'No se pudo conectar con el API: $error');
@@ -406,7 +430,8 @@ class CitasApi {
     }
     final decoded = jsonDecode(utf8.decode(response.bodyBytes));
     if (decoded is! List) {
-      throw const ApiException(500, 'El API devolvió una respuesta inesperada.');
+      throw const ApiException(
+          500, 'El API devolvió una respuesta inesperada.');
     }
     return decoded.cast<Map<String, dynamic>>();
   }
@@ -436,4 +461,74 @@ class CitasApi {
       '${value.day.toString().padLeft(2, '0')}';
 
   void dispose() => _http.close();
+}
+
+DateTime limaToday() {
+  final now = DateTime.now().toUtc().subtract(const Duration(hours: 5));
+  return DateTime(now.year, now.month, now.day);
+}
+
+String plannerDate(DateTime date) =>
+    '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+
+class PlannerAppointment {
+  PlannerAppointment(this.values);
+  final Map<String, dynamic> values;
+  int get id => (values['id'] as num).toInt();
+  int get branchId => (values['branch_id'] as num).toInt();
+  String text(String key) => values[key]?.toString() ?? '';
+  String get plate => text('plate');
+  String get date => text('scheduled_date');
+  String get time => text('scheduled_time').substring(0, 5);
+  String get summary => [
+        'Cita #$id · $plate',
+        '$date · $time',
+        'Cliente: ${text('customer_name')}',
+        'Teléfono: ${text('phone')}',
+        'DNI: ${text('document_number')}',
+        'Correo: ${text('email')}',
+        'Vehículo: ${text('vehicle_model')} ${text('vehicle_type')}',
+        [for (var i = 1; i <= 3; i++) text('service_level_${i}_snapshot')]
+            .where((s) => s.isNotEmpty)
+            .join(' → '),
+        if (text('comments').isNotEmpty) 'Comentarios: ${text('comments')}',
+      ].join('\n');
+}
+
+class PlannerSlot {
+  PlannerSlot.fromJson(Map<String, dynamic> json)
+      : time = (json['start_time'] as String).substring(0, 5),
+        capacity = (json['capacity'] as num).toInt(),
+        held = (json['held'] as num).toInt(),
+        free = (json['available_spaces'] as num).toInt(),
+        bookable = json['bookable'] as bool,
+        appointments = (json['appointments'] as List)
+            .map((a) => PlannerAppointment(a as Map<String, dynamic>))
+            .toList();
+  final String time;
+  final int capacity, held, free;
+  final bool bookable;
+  final List<PlannerAppointment> appointments;
+}
+
+class PlannerDay {
+  PlannerDay.fromJson(Map<String, dynamic> json)
+      : date = DateTime.parse(json['date'] as String),
+        reason = json['reason'] as String?,
+        total = (json['total'] as num).toInt(),
+        slots = (json['slots'] as List)
+            .map((s) => PlannerSlot.fromJson(s as Map<String, dynamic>))
+            .toList();
+  final DateTime date;
+  final String? reason;
+  final int total;
+  final List<PlannerSlot> slots;
+}
+
+class PlannerData {
+  PlannerData.fromJson(Map<String, dynamic> json)
+      : days = (json['days'] as List)
+            .map((d) => PlannerDay.fromJson(d as Map<String, dynamic>))
+            .toList();
+  final List<PlannerDay> days;
 }

@@ -11,6 +11,7 @@ from app.appointments import router as appointments_router
 from app.call_center import router as call_center_router
 from app.availability import router as availability_router
 from app.catalog import router as catalog_router
+from app.planner import router as planner_router
 from app.schedules import router as schedules_router
 from app.database import get_engine
 from app.users import router as users_router
@@ -42,6 +43,7 @@ app.include_router(call_center_router)
 app.include_router(users_router)
 app.include_router(schedules_router)
 app.include_router(catalog_router)
+app.include_router(planner_router)
 app.include_router(availability_router)
 
 
@@ -62,3 +64,4 @@ def database_health_check() -> dict[str, str]:
         ) from exc
 
     return {"status": "ok", "database": "connected"}
+

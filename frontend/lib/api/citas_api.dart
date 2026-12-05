@@ -379,6 +379,36 @@ class CitasApi {
     await _send('PATCH', '/api/v1/appointments/$id', body: payload);
   }
 
+  Future<List<ManagedUser>> getUsers() async =>
+      (await _sendList('GET', '/api/v1/admin/users'))
+          .map(ManagedUser.fromJson).toList(growable: false);
+
+  Future<String> createUser({required String username,
+      required String displayName, required String role,
+      required bool canExport}) async {
+    final result = await _send('POST', '/api/v1/admin/users', body: {
+      'username': username, 'display_name': displayName,
+      'role': role, 'can_export': canExport,
+    });
+    return result['temporary_password'] as String;
+  }
+
+  Future<String> resetUserPassword(int id) async {
+    final result = await _send('POST',
+        '/api/v1/admin/users/$id/temporary-password');
+    return result['temporary_password'] as String;
+  }
+
+  Future<void> updateUserAccess(int id, String role, bool canExport) async {
+    await _send('PATCH', '/api/v1/admin/users/$id/access',
+        body: {'role': role, 'can_export': canExport});
+  }
+
+  Future<void> setUserActive(int id, bool active) async {
+    await _send('PATCH', '/api/v1/admin/users/$id/active',
+        body: {'is_active': active});
+  }
+
   Future<Map<String, dynamic>> _send(
     String method,
     String path, {
@@ -526,7 +556,7 @@ class PlannerAppointment {
         'Vehículo: ${text('vehicle_model')} ${text('vehicle_type')}',
         [for (var i = 1; i <= 3; i++) text('service_level_${i}_snapshot')]
             .where((s) => s.isNotEmpty)
-            .join('  '),
+            .join(' → '),
         if (text('comments').isNotEmpty) 'Comentarios: ${text('comments')}',
       ].join('\n');
 }
@@ -542,6 +572,21 @@ class AppointmentSearchPage {
   final List<PlannerAppointment> items;
   final int total;
   final bool hasMore;
+}
+
+class ManagedUser {
+  ManagedUser.fromJson(Map<String, dynamic> json)
+      : id = (json['id'] as num).toInt(),
+        username = json['username'] as String,
+        displayName = json['display_name'] as String,
+        role = json['role'] as String,
+        canExport = json['can_export'] as bool,
+        isActive = json['is_active'] as bool,
+        mustChangePassword = json['must_change_password'] as bool;
+
+  final int id;
+  final String username, displayName, role;
+  final bool canExport, isActive, mustChangePassword;
 }
 
 class PlannerSlot {

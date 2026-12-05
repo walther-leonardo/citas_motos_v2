@@ -4,6 +4,7 @@ import 'api/citas_api.dart';
 import 'screens/auth_screens.dart';
 import 'screens/planner_screen.dart';
 import 'screens/schedule_admin_screen.dart';
+import 'screens/user_admin_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -138,17 +139,23 @@ class _CitasMotosAppState extends State<CitasMotosApp> {
             selectedIcon: Icon(Icons.tune),
             label: Text('Horarios'),
           ),
+          if (user.role == 'superadmin') const NavigationRailDestination(
+            icon: Icon(Icons.people_outline),
+            selectedIcon: Icon(Icons.people),
+            label: Text('Usuarios'),
+          ),
         ],
       );
-      return Scaffold(
-        body: Row(children: [
-          navigation,
-          const VerticalDivider(width: 1),
-          Expanded(child: selected == 0
-            ? PlannerScreen(api: _api, user: user, onLogout: _logout)
-            : ScheduleAdminScreen(api: _api)),
-        ]),
-      );
+      return Scaffold(body: Row(children: [
+        navigation,
+        const VerticalDivider(width: 1),
+        Expanded(child: switch (selected) {
+          0 => PlannerScreen(api: _api, user: user, onLogout: _logout),
+          1 => ScheduleAdminScreen(api: _api),
+          _ => UserAdminScreen(api: _api, currentUser: user),
+        }),
+      ]));
     });
   }
 }
+

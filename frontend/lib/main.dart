@@ -6,6 +6,7 @@ import 'screens/planner_screen.dart';
 import 'screens/schedule_admin_screen.dart';
 import 'screens/user_admin_screen.dart';
 import 'screens/export_screen.dart';
+import 'screens/catalog_admin_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -121,8 +122,8 @@ class _CitasMotosAppState extends State<CitasMotosApp> {
     }
     final admin = user.role == 'supervisor' || user.role == 'superadmin';
     final canExport = admin || user.canExport;
-    final exportIndex = 1 + (admin ? 1 : 0) + (user.role == 'superadmin' ? 1 : 0);
-    final selected = _page <= (canExport ? exportIndex : (admin ? 1 : 0)) ? _page : 0;
+    final exportIndex = 1 + (admin ? 2 : 0) + (user.role == 'superadmin' ? 1 : 0);
+    final selected = _page <= (canExport ? exportIndex : (admin ? 2 : 0)) ? _page : 0;
     return LayoutBuilder(builder: (context, constraints) {
       final wide = constraints.maxWidth >= 1000;
       final navigation = NavigationRail(
@@ -141,6 +142,11 @@ class _CitasMotosAppState extends State<CitasMotosApp> {
             icon: Icon(Icons.tune_outlined),
             selectedIcon: Icon(Icons.tune),
             label: Text('Horarios'),
+          ),
+          if (admin) const NavigationRailDestination(
+            icon: Icon(Icons.category_outlined),
+            selectedIcon: Icon(Icons.category),
+            label: Text('Servicios'),
           ),
           if (user.role == 'superadmin') const NavigationRailDestination(
             icon: Icon(Icons.people_outline),
@@ -161,7 +167,9 @@ class _CitasMotosAppState extends State<CitasMotosApp> {
             ? PlannerScreen(api: _api, user: user, onLogout: _logout)
             : admin && selected == 1
                 ? ScheduleAdminScreen(api: _api)
-                : user.role == 'superadmin' && selected == 2
+                : admin && selected == 2
+                    ? CatalogAdminScreen(api: _api)
+                : user.role == 'superadmin' && selected == 3
                     ? UserAdminScreen(api: _api, currentUser: user)
                     : ExportScreen(api: _api)),
       ]));

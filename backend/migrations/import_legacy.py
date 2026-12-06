@@ -239,7 +239,7 @@ def main():
                     row["branch_id"] = branch_ids[row.pop("branch_code")]
                 with engine.begin() as connection:
                     connection.execute(statement, batch)
-            report["nota"] = "Carga terminada. Comparar conteos y muestras antes del corte."
+            # TiDB puede conservar IDs automáticos en caché de otros nodos.\n            # Limpiarla antes de volver a habilitar la creación de citas.\n            with engine.begin() as connection:\n                connection.execute(text("ALTER TABLE appointments AUTO_INCREMENT = 0"))\n            report["nota"] = "Carga terminada y caché de IDs reiniciada. Conciliar conteos antes de reiniciar la API."
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(report, ensure_ascii=False, indent=2))

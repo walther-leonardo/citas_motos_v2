@@ -628,9 +628,14 @@ class PlannerAppointment {
   String text(String key) => values[key]?.toString() ?? '';
   String get plate => text('plate');
   String get date => text('scheduled_date');
-  String get time => text('scheduled_time').substring(0, 5);
+  String get time {
+    final value = text('scheduled_time');
+    return value.length >= 5 ? value.substring(0, 5) : 'Sin hora';
+  }
   String get summary => [
         'Cita #$id · $plate',
+        if (text('legacy_id_lg').isNotEmpty)
+          'ID histórico: ${text('legacy_id_lg')}',
         if (text('branch_name').isNotEmpty) 'Sede: ${text('branch_name')}',
         '$date · $time',
         if (text('status').isNotEmpty) 'Estado: ${text('status')}',

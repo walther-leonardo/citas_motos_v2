@@ -66,8 +66,11 @@ class _CatalogAdminScreenState extends State<CatalogAdminScreen> {
 
   bool get _parentActive {
     if (_level == 1) return true;
-    final parent = _level == 2 ? _one : _two;
-    return parent.any((item) => item.id == _parentId && item.isActive);
+    final first = _one.where((item) => item.id == _selectedOne);
+    if (first.isEmpty || !first.first.isActive) return false;
+    if (_level == 2) return true;
+    return _two.any((item) =>
+        item.id == _selectedTwo && item.parentId == _selectedOne && item.isActive);
   }
 
   Future<void> _perform(Future<void> Function() change) async {

@@ -19,7 +19,7 @@ Activar Cloud Run, Cloud Build, Artifact Registry y Secret Manager.
 `backend/.gcloudignore` excluye `.env`, CSV históricos y certificados
 locales **del archivo fuente enviado a Cloud Build**; `.dockerignore`
 los excluye además del contexto de la imagen. Antes de enviar, comprobar
-`gcloud meta list-files-for-upload --source .` desde `backend` y confirmar
+`gcloud meta list-files-for-upload` desde `backend` y confirmar
 que no aparezcan `.env` ni `legacy_import`.
 
 Configurar en Cloud Run (consola o CLI):
@@ -40,7 +40,7 @@ Desde `backend`, una vez configuradas identidad, secretos y proyecto:
 
 ```powershell
 gcloud config set project ID_PROYECTO
-gcloud meta list-files-for-upload --source .
+gcloud meta list-files-for-upload
 gcloud run deploy citas-motos-api --source . --region REGION --allow-unauthenticated --min-instances 0 --max-instances 2
 ```
 

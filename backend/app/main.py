@@ -6,6 +6,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.auth import router as auth_router
+from app.booking_options import options_router, admin_router as booking_admin_router
 from app.api_clients import router as api_clients_router
 from app.appointments import router as appointments_router
 from app.call_center import router as call_center_router
@@ -39,6 +40,8 @@ app.add_middleware(
 )
 
 app.include_router(auth_router)
+app.include_router(options_router)
+app.include_router(booking_admin_router)
 app.include_router(api_clients_router)
 app.include_router(appointments_router)
 app.include_router(call_center_router)

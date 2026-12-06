@@ -54,6 +54,33 @@ Compartir solo `preflight_tidb.json`; informa cuántas filas están pendientes,
 cuántos IDs legacy coinciden con IDs v2 y el SHA-256 del CSV. Este archivo no
 contiene datos de clientes. No compartir `logcitas.csv`.
 
+## Simulación de la primera carga y reemplazo posterior
+
+Esta primera carga se hace únicamente en la base **de desarrollo**. Conservar
+el CSV original y su SHA-256. Revisar en el planner, búsqueda y exportación:
+las horas de 15 minutos no se redondean. No editar, cancelar ni reprogramar
+citas importadas durante esta simulación: los cambios generan auditoría o
+referencias que impiden su retirada automática. Sí se pueden probar esas
+acciones con las citas v2 creadas para pruebas.
+
+Cuando llegue la tabla de conversión, detener la API y verificar el respaldo.
+Primero simular la retirada de la cohorte del CSV original:
+
+```powershell
+python migrations/remove_legacy_trial.py --csv legacy_import/logcitas.csv --expected-sha256 95816e865cf44387b7cb7357815ad66147f1c154f6f87da9e785676335b4b45d --database citas_motos_v2 --expected-count 83178
+```
+
+Comprobar que `filas_a_retirar` sea 83178, y auditorías y dependencias cero.
+Después, con la API aún detenida, añadir `--apply` al mismo comando.
+El script solo borra filas cuyo `legacy_id_lg` pertenezca al CSV verificado;
+se detiene si detecta otras filas históricas, ediciones, auditorías o
+reprogramaciones. Las citas v2 (con `legacy_id_lg` nulo) permanecen.
+Conciliar `SELECT COUNT(*) FROM appointments WHERE legacy_id_lg IS NOT NULL;`
+(debe ser cero) y conservar el reporte de la primera carga. Preparar un CSV
+convertido con diagnóstico y SHA nuevos antes de una nueva carga. Si la
+administradora aporta una tabla de conversión, no asumir que cada mapeo
+mantiene el cupo: validar conflictos por sede, fecha y tramo de 20 minutos.
+
 ## Aplicar y conciliar (cuando se apruebe el preflight)
 
 Detener escrituras de la API y respaldar TiDB. Usar el mismo CSV verificado.

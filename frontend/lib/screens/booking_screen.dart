@@ -43,6 +43,9 @@ class _BookingScreenState extends State<BookingScreen> {
   List<BranchOption> _branches = [];
   List<ServiceOption> _level1 = [], _level2 = [], _level3 = [];
   BranchOption? _branch;
+  BookingOptions? _bookingOptions;
+  String? _callDirection;
+  int? _campaignId;
   ServiceOption? _service1, _service2, _service3;
   DateTime _date = limaToday();
   Availability? _availability;
@@ -85,9 +88,11 @@ class _BookingScreenState extends State<BookingScreen> {
       final result = await Future.wait([
         widget.api.getBranches(),
         widget.api.getServiceLevel1(),
+        widget.api.getBookingOptions(),
       ]);
       _branches = result[0] as List<BranchOption>;
       _level1 = result[1] as List<ServiceOption>;
+      _bookingOptions = result[2] as BookingOptions;
       if (_branches.isNotEmpty) {
         _branch = _branches.firstWhere(
           (b) => b.id == widget.initialBranchId,
@@ -281,6 +286,8 @@ class _BookingScreenState extends State<BookingScreen> {
         'service_level_1_id': _service1!.id,
         'service_level_2_id': _service2!.id,
         'service_level_3_id': _service3!.id,
+        'call_direction': _callDirection,
+        'campaign_id': _campaignId,
         'comments':
             _comments.text.trim().isEmpty ? null : _comments.text.trim(),
       });
@@ -304,6 +311,8 @@ class _BookingScreenState extends State<BookingScreen> {
         c.clear();
       }
       setState(() {
+        _callDirection = null;
+        _campaignId = null;
         _service1 = null;
         _service2 = null;
         _service3 = null;
@@ -553,7 +562,41 @@ class _BookingScreenState extends State<BookingScreen> {
                                       setState(() => _service3 = v);
                                     }),
                                     const SizedBox(height: 12),
-                                    TextFormField(
+                                    DropdownButtonFormField<String>(
+                                     key: ValueKey('origin-$_callDirection'),
+                                     initialValue: _callDirection,
+                                     isExpanded: true,
+                                     decoration: InputDecoration(
+                                       labelText: 'Origen de llamada${_bookingOptions?.requireCallDirection == true ? ' *' : ' (opcional)'}',
+                                     ),
+                                     items: const [
+                                       DropdownMenuItem<String>(value: null, child: Text('Sin indicar')),
+                                       DropdownMenuItem(value: 'inbound', child: Text('Entrante · llamó el cliente')),
+                                       DropdownMenuItem(value: 'outbound', child: Text('Saliente · llamó la teleoperadora')),
+                                     ],
+                                     onChanged: _saving ? null : (value) => setState(() => _callDirection = value),
+                                     validator: (value) => _bookingOptions?.requireCallDirection == true && value == null
+                                         ? 'Selecciona el origen de la llamada.' : null,
+                                   ),
+                                   const SizedBox(height: 12),
+                                   DropdownButtonFormField<int>(
+                                     key: ValueKey('campaign-$_campaignId'),
+                                     initialValue: _campaignId,
+                                     isExpanded: true,
+                                     decoration: InputDecoration(
+                                       labelText: 'Campaña${_bookingOptions?.requireCampaign == true ? ' *' : ' (opcional)'}',
+                                     ),
+                                     items: [
+                                       const DropdownMenuItem<int>(value: null, child: Text('Sin campaña')),
+                                       for (final campaign in _bookingOptions?.campaigns ?? <CampaignOption>[])
+                                         DropdownMenuItem(value: campaign.id, child: Text(campaign.name)),
+                                     ],
+                                     onChanged: _saving ? null : (value) => setState(() => _campaignId = value),
+                                     validator: (value) => _bookingOptions?.requireCampaign == true && value == null
+                                         ? 'Selecciona una campaña.' : null,
+                                   ),
+                                   const SizedBox(height: 12),
+                                   TextFormField(
                                         controller: _comments,
                                         minLines: 2,
                                         maxLines: 4,

@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import text
 
 from app.database import get_engine
+from app.booking_options import read_settings
 from app.security import get_authenticated_user
 
 
@@ -48,6 +49,8 @@ class AppointmentCreateRequest(BaseModel):
     service_level_2_id: int = Field(gt=0)
     service_level_3_id: int = Field(gt=0)
     comments: str | None = None
+    call_direction: str | None = Field(default=None, pattern="^(inbound|outbound)$")
+    campaign_id: int | None = Field(default=None, gt=0)
 
     @field_validator("plate")
     @classmethod
@@ -90,6 +93,9 @@ class AppointmentResponse(BaseModel):
     service_level_2_snapshot: str | None
     service_level_3_snapshot: str | None
     comments: str | None
+    call_direction: str | None
+    campaign_id: int | None
+    campaign_snapshot: str | None
     created_date: date
     created_time: time
     created_by_user_id: int
@@ -113,6 +119,8 @@ class AppointmentUpdateRequest(BaseModel):
     service_level_2_id: int | None = Field(default=None, gt=0)
     service_level_3_id: int | None = Field(default=None, gt=0)
     comments: str | None = None
+    call_direction: str | None = Field(default=None, pattern="^(inbound|outbound)$")
+    campaign_id: int | None = Field(default=None, gt=0)
 
     @field_validator("plate")
     @classmethod
@@ -181,6 +189,9 @@ class AppointmentSearchItem(BaseModel):
     service_level_2_snapshot: str | None
     service_level_3_snapshot: str | None
     comments: str | None
+    call_direction: str | None
+    campaign_id: int | None
+    campaign_snapshot: str | None
     created_date: date
     created_time: time | None
     created_by_user_id: int | None
@@ -686,6 +697,20 @@ def create_appointment(
                 detail="Selected service levels are invalid or no longer active.",
             )
 
+        settings = read_settings(connection)
+        if settings["require_call_direction"] and payload.call_direction is None:
+            raise HTTPException(status_code=422, detail="Selecciona el origen de la llamada.")
+        if settings["require_campaign"] and payload.campaign_id is None:
+            raise HTTPException(status_code=422, detail="Selecciona una campaña.")
+        campaign_name = None
+        if payload.campaign_id is not None:
+            campaign_name = connection.execute(
+                text("SELECT name FROM campaigns WHERE id = :id AND is_active = TRUE"),
+                {"id": payload.campaign_id},
+            ).scalar_one_or_none()
+            if campaign_name is None:
+                raise HTTPException(status_code=422, detail="La campaña ya no está activa.")
+
         result = connection.execute(
             text(
                 """
@@ -696,6 +721,7 @@ def create_appointment(
                     service_level_3_id,
                     service_level_1_snapshot, service_level_2_snapshot,
                     service_level_3_snapshot, comments,
+                    call_direction, campaign_id, campaign_snapshot,
                     created_date, created_time, created_by_user_id
                 )
                 VALUES (
@@ -704,6 +730,7 @@ def create_appointment(
                     :vehicle_model, :vehicle_type,
                     :service_level_3_id,
                     :level_1_name, :level_2_name, :level_3_name, :comments,
+                    :call_direction, :campaign_id, :campaign_snapshot,
                     :created_date, :created_time, :created_by_user_id
                 )
                 """
@@ -725,6 +752,9 @@ def create_appointment(
                 "level_2_name": service["level_2_name"],
                 "level_3_name": service["level_3_name"],
                 "comments": payload.comments,
+                "call_direction": payload.call_direction,
+                "campaign_id": payload.campaign_id,
+                "campaign_snapshot": campaign_name,
                 "created_date": now.date(),
                 "created_time": now.time().replace(tzinfo=None),
                 "created_by_user_id": user["id"],
@@ -760,6 +790,8 @@ def create_appointment(
                         "service_level_1": service["level_1_name"],
                         "service_level_2": service["level_2_name"],
                         "service_level_3": service["level_3_name"],
+                        "call_direction": payload.call_direction,
+                        "campaign": campaign_name,
                     },
                     ensure_ascii=False,
                 ),
@@ -778,7 +810,8 @@ def create_appointment(
                        status, plate, customer_name, document_number, phone, email,
                        vehicle_model, vehicle_type,
                        service_level_1_snapshot, service_level_2_snapshot,
-                       service_level_3_snapshot, comments, created_date,
+                       service_level_3_snapshot, comments,
+                        call_direction, campaign_id, campaign_snapshot, created_date,
                        CAST(created_time AS CHAR) AS created_time,
                        created_by_user_id
                 FROM appointments
@@ -835,7 +868,8 @@ def search_appointments(
                        a.status, a.plate, a.customer_name, a.document_number, a.phone, a.email,
                        a.vehicle_model, a.vehicle_type,
                        a.service_level_1_snapshot, a.service_level_2_snapshot,
-                       a.service_level_3_snapshot, a.comments, a.created_date,
+                       a.service_level_3_snapshot, a.comments,
+                        a.call_direction, a.campaign_id, a.campaign_snapshot, a.created_date,
                        CAST(a.created_time AS CHAR) AS created_time,
                        a.created_by_user_id, a.legacy_created_by_name,
                        a.cancelled_at, a.cancellation_reason,
@@ -948,7 +982,8 @@ def reschedule_appointment(
                        status, plate, customer_name, document_number, phone, email,
                        vehicle_model, vehicle_type, legacy_nveh, service_level_3_id,
                        service_level_1_snapshot, service_level_2_snapshot,
-                       service_level_3_snapshot, comments, legacy_created_by_name
+                       service_level_3_snapshot, comments, call_direction, campaign_id, campaign_snapshot,
+                        legacy_created_by_name
                 FROM appointments
                 WHERE id = :appointment_id
                 FOR UPDATE
@@ -1027,6 +1062,7 @@ def reschedule_appointment(
                     vehicle_model, vehicle_type, legacy_nveh, service_level_3_id,
                     service_level_1_snapshot, service_level_2_snapshot,
                     service_level_3_snapshot, comments,
+                    call_direction, campaign_id, campaign_snapshot,
                     created_date, created_time, created_by_user_id,
                     legacy_created_by_name, rescheduled_from_appointment_id
                 )
@@ -1036,6 +1072,7 @@ def reschedule_appointment(
                     :vehicle_model, :vehicle_type, :legacy_nveh, :service_level_3_id,
                     :service_level_1_snapshot, :service_level_2_snapshot,
                     :service_level_3_snapshot, :comments,
+                    :call_direction, :campaign_id, :campaign_snapshot,
                     :created_date, :created_time, :created_by_user_id,
                     NULL, :rescheduled_from_appointment_id
                 )
@@ -1059,6 +1096,9 @@ def reschedule_appointment(
                 "service_level_2_snapshot": original["service_level_2_snapshot"],
                 "service_level_3_snapshot": original["service_level_3_snapshot"],
                 "comments": original["comments"],
+                "call_direction": original["call_direction"],
+                "campaign_id": original["campaign_id"],
+                "campaign_snapshot": original["campaign_snapshot"],
                 "created_date": now.date(),
                 "created_time": now.time().replace(tzinfo=None),
                 "created_by_user_id": user["id"],
@@ -1151,7 +1191,8 @@ def reschedule_appointment(
                        status, plate, customer_name, document_number, phone, email,
                        vehicle_model, vehicle_type,
                        service_level_1_snapshot, service_level_2_snapshot,
-                       service_level_3_snapshot, comments, created_date,
+                       service_level_3_snapshot, comments,
+                        call_direction, campaign_id, campaign_snapshot, created_date,
                        CAST(created_time AS CHAR) AS created_time,
                        created_by_user_id
                 FROM appointments
@@ -1243,7 +1284,8 @@ def update_appointment(
                        status, plate, customer_name, document_number, phone, email,
                        vehicle_model, vehicle_type, service_level_3_id,
                        service_level_1_snapshot, service_level_2_snapshot,
-                       service_level_3_snapshot, comments, created_date,
+                       service_level_3_snapshot, comments,
+                        call_direction, campaign_id, campaign_snapshot, created_date,
                        CAST(created_time AS CHAR) AS created_time,
                        created_by_user_id
                 FROM appointments
@@ -1255,6 +1297,26 @@ def update_appointment(
         ).mappings().first()
         if original is None:
             raise HTTPException(status_code=404, detail="Appointment not found.")
+
+        settings = read_settings(connection)
+        if "call_direction" in updates and settings["require_call_direction"] and updates["call_direction"] is None:
+            raise HTTPException(status_code=422, detail="El origen de llamada es obligatorio.")
+        if "campaign_id" in updates:
+            campaign_id = updates["campaign_id"]
+            if campaign_id is None:
+                if settings["require_campaign"]:
+                    raise HTTPException(status_code=422, detail="La campaña es obligatoria.")
+                column_updates["campaign_snapshot"] = None
+            elif campaign_id == original["campaign_id"]:
+                column_updates["campaign_snapshot"] = original["campaign_snapshot"]
+            else:
+                campaign_name = connection.execute(
+                    text("SELECT name FROM campaigns WHERE id = :id AND is_active = TRUE"),
+                    {"id": campaign_id},
+                ).scalar_one_or_none()
+                if campaign_name is None:
+                    raise HTTPException(status_code=422, detail="La campaña ya no está activa.")
+                column_updates["campaign_snapshot"] = campaign_name
 
         previous_values = {column: original[column] for column in column_updates}
         new_values = dict(column_updates)
@@ -1307,7 +1369,8 @@ def update_appointment(
                        status, plate, customer_name, document_number, phone, email,
                        vehicle_model, vehicle_type,
                        service_level_1_snapshot, service_level_2_snapshot,
-                       service_level_3_snapshot, comments, created_date,
+                       service_level_3_snapshot, comments,
+                        call_direction, campaign_id, campaign_snapshot, created_date,
                        CAST(created_time AS CHAR) AS created_time,
                        created_by_user_id
                 FROM appointments

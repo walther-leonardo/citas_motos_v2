@@ -75,13 +75,12 @@ Se puede inspeccionar la cohorte del CSV original con:
 python migrations/remove_legacy_trial.py --csv legacy_import/logcitas.csv --expected-sha256 95816e865cf44387b7cb7357815ad66147f1c154f6f87da9e785676335b4b45d --database citas_motos_v2 --expected-count 83178
 ```
 
-Comprobar que `filas_a_retirar` sea 83178, y auditorías y dependencias cero.
-Después, con la API aún detenida, añadir `--apply` al mismo comando.
-El script solo borra filas cuyo `legacy_id_lg` pertenezca al CSV verificado;
-se detiene si detecta otras filas históricas, ediciones, auditorías o
-reprogramaciones. Las citas v2 (con `legacy_id_lg` nulo) permanecen.
-Conciliar `SELECT COUNT(*) FROM appointments WHERE legacy_id_lg IS NOT NULL;`
-(debe ser cero) y conservar el reporte de la primera carga. Preparar un CSV
+Comprobar que `filas_a_retirar` coincida con las importadas. El script
+`remove_legacy_trial.py` solo sirve para el caso alternativo de conservar
+las citas v2 de práctica: **no ejecutarlo con `--apply` para el corte
+acordado**, porque dejaría esas citas en `appointments`. En el corte
+retiraremos la tabla de citas de práctica y su auditoría con una limpieza
+completa controlada tras disponer de la nueva exportación y respaldo. Preparar un CSV
 convertido con diagnóstico y SHA nuevos antes de una nueva carga. Si la
 administradora aporta una tabla de conversión, no asumir que cada mapeo
 mantiene el cupo: validar conflictos por sede, fecha y tramo de 20 minutos.

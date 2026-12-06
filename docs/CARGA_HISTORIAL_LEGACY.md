@@ -63,8 +63,13 @@ citas importadas durante esta simulación: los cambios generan auditoría o
 referencias que impiden su retirada automática. Sí se pueden probar esas
 acciones con las citas v2 creadas para pruebas.
 
+El siguiente comando sirve **solo para diagnosticar o retirar el CSV legacy**
+si se quisiera conservar las citas v2. Para el corte operativo acordado,
+se retirarán también las citas v2 de práctica y sus auditorías; no añadir
+`--apply` a este comando como única limpieza.
+
 Cuando llegue la tabla de conversión, detener la API y verificar el respaldo.
-Primero simular la retirada de la cohorte del CSV original:
+Se puede inspeccionar la cohorte del CSV original con:
 
 ```powershell
 python migrations/remove_legacy_trial.py --csv legacy_import/logcitas.csv --expected-sha256 95816e865cf44387b7cb7357815ad66147f1c154f6f87da9e785676335b4b45d --database citas_motos_v2 --expected-count 83178

@@ -81,6 +81,32 @@ convertido con diagnóstico y SHA nuevos antes de una nueva carga. Si la
 administradora aporta una tabla de conversión, no asumir que cada mapeo
 mantiene el cupo: validar conflictos por sede, fecha y tramo de 20 minutos.
 
+## Corte operativo tras la práctica del lunes
+
+1. Hasta el corte, las teleoperadoras siguen creando las citas reales en la
+   web antigua. La carga del 6 de diciembre es solo una simulación: **no
+   reemplaza la fuente del día del corte**. Anotar los IDs de las citas de
+   práctica creadas en v2; tienen `legacy_id_lg` nulo y no se retiran con
+   `remove_legacy_trial.py`. Antes de abrir v2 a la operación, revisar y
+   retirar expresamente las citas de práctica que no representen clientes
+   reales, incluidas las cinco pruebas anteriores.
+2. Recibir la tabla de conversión y verificar si mapea citas individuales o
+   tramos por sede, fecha y hora; no inferir desplazamientos de horarios ni
+   sobreescribir citas sin un mapeo explícito. Validar que los cupos en los
+   nuevos tramos de 20 minutos no excedan la capacidad.
+3. Al decidir el corte, detener las escrituras en **ambas** aplicaciones.
+   Exportar una copia nueva y completa de logcitas desde la web antigua:
+   debe incluir las citas registradas después del CSV usado en la simulación.
+   Guardar el archivo original y su hash antes de transformarlo.
+4. Con la API v2 detenida y respaldo verificado, retirar la cohorte de prueba
+   con el procedimiento anterior. Confirmar cero filas importadas; generar
+   un CSV convertido, comparar conteos, sedes e IDs contra la exportación
+   reciente, y ejecutar preflight antes de aplicar la carga definitiva.
+5. Revisar las próximas citas por sede en el planner y contrastarlas con la
+   web antigua; confirmar disponibilidad y búsqueda. **Solo entonces**
+   habilitar el agendamiento real en v2. No borrar tablas de esquema, usuarios,
+   horarios o catálogos; la limpieza se limita a la cohorte de prueba.
+
 ## Aplicar y conciliar (cuando se apruebe el preflight)
 
 Detener escrituras de la API y respaldar TiDB. Usar el mismo CSV verificado.
@@ -95,7 +121,14 @@ Las filas ya importadas se detectan por `legacy_id_lg`, de modo que una
 reanudación no inserta duplicados. Los IDs históricos libres siguen siendo
 el ID visible; únicamente los que ya pertenecen a una cita v2 reciben un
 ID nuevo por encima del máximo y mantienen su `legacy_id_lg` original.
-No usar a la vez la aplicación para crear citas durante la carga. Al terminar,\nel importador ejecuta `ALTER TABLE appointments AUTO_INCREMENT = 0` para\nlimpiar la caché de IDs automáticos de TiDB antes de reabrir la API.\nSi falla o se interrumpe tras insertar algunos lotes, mantener la API detenida\ny repetir el mismo comando: omitirá los `legacy_id_lg` ya presentes y\nejecutará el ajuste de IDs al finalizar. Si ese ajuste falla otra vez,\nejecutar manualmente `ALTER TABLE appointments AUTO_INCREMENT = 0;` en\nTiDB antes de volver a crear citas. No usar `FORCE`.
+No usar a la vez la aplicación para crear citas durante la carga. Al terminar,
+el importador ejecuta `ALTER TABLE appointments AUTO_INCREMENT = 0` para
+limpiar la caché de IDs automáticos de TiDB antes de reabrir la API.
+Si falla o se interrumpe tras insertar algunos lotes, mantener la API detenida
+y repetir el mismo comando: omitirá los `legacy_id_lg` ya presentes y
+ejecutará el ajuste de IDs al finalizar. Si ese ajuste falla otra vez,
+ejecutar manualmente `ALTER TABLE appointments AUTO_INCREMENT = 0;` en
+TiDB antes de volver a crear citas. No usar `FORCE`.
 
 Verificaciones en TiDB:
 

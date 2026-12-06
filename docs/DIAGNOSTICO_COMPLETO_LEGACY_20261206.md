@@ -21,9 +21,10 @@ permanecen en `backend/legacy_import/`, fuera de Git.
 
 ## Decisiones para preparar la importación
 
-1. Consultar `backend/migrations/005_check_missing_legacy_times.sql` en
-   PostgreSQL legacy: determinar si calendario aporta hora para esas 46 citas.
-   No asignar una hora ficticia ni descartarlas.
+1. Consulta de `backend/migrations/005_check_missing_legacy_times.sql` verificada:
+   las 46 citas tienen `vacio` tanto en logcitas como en calendario.
+   Se importan con `scheduled_time = NULL`, conservando la fecha y el texto
+   original `vacio`; no ocupan casillas del planner.
 2. Preservar campos faltantes como faltantes y conservar los textos largos
    completos en un registro de excepción o en columnas de historial adecuadas.
    No truncar documentos, nombres ni placas.
@@ -33,8 +34,12 @@ permanecen en `backend/legacy_import/`, fuera de Git.
    internos a los casos que colisionen, sin borrar citas v2 ni perder la
    correspondencia con id_lg. Determinar las colisiones exactas contra TiDB
    justo antes de importar.
-4. Ensayar la carga en una base separada o con una transacción/lotes
-   verificables, comparar conteos por sede y estado, y recién después decidir
-   el corte. El historial puede haber cambiado desde este diagnóstico.
+4. Ejecutar primero la previsualización local del importador. La carga se hace
+   en lotes verificables e idempotentes mediante el ID legacy; comparar
+   conteos por sede y estado antes de decidir el corte. El historial puede
+   haber cambiado desde este diagnóstico.
 
-No se ha escrito ninguna cita legacy en TiDB.
+No se ha escrito ninguna cita legacy en TiDB. La verificación sin conexión del
+importador transformó las 83 178 filas, mantuvo las 46 horas nulas y los 44
+valores largos de Documento en un campo histórico adicional. Falta ejecutar
+la migración del esquema y la previsualización con conexión a TiDB.

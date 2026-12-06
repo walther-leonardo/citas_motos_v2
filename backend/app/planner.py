@@ -167,6 +167,7 @@ def get_planner(branch_id: int = Query(gt=0)) -> PlannerResponse:
         elif not schedule["is_open"]:
             reason = "Sede cerrada."
         slots: dict[time, PlannerSlot] = {}
+        interval_bounds: dict[time, time] = {}
         if reason is None and schedule is not None:
             opens = _as_time(schedule["opens_at"])
             closes = _as_time(schedule["closes_at"])
@@ -188,20 +189,26 @@ def get_planner(branch_id: int = Query(gt=0)) -> PlannerResponse:
                         if start.time() <= at < next_time
                     )
                     free = max(0, capacity - booked - reserved)
+                    interval_bounds[start.time()] = next_time
                     slots[start.time()] = PlannerSlot(
                         start_time=start.time(), capacity=capacity, held=reserved,
                         available_spaces=free, bookable=start > now and free > 0,
                         appointments=[],
                     )
                     start += interval
-        # Keep past and off-grid appointments visible after a schedule change.
+        # Mostrar citas antiguas en el tramo actual sin alterar su hora real.
+        # Las que están fuera del horario actual conservan su propia fila.
         for item in existing:
-            if item.scheduled_time not in slots:
-                slots[item.scheduled_time] = PlannerSlot(
-                    start_time=item.scheduled_time, capacity=0, held=0,
+            target = next((
+                start_time for start_time, end_time in interval_bounds.items()
+                if start_time <= item.scheduled_time < end_time
+            ), item.scheduled_time)
+            if target not in slots:
+                slots[target] = PlannerSlot(
+                    start_time=target, capacity=0, held=0,
                     available_spaces=0, bookable=False, appointments=[],
                 )
-            slots[item.scheduled_time].appointments.append(item)
+            slots[target].appointments.append(item)
         days.append(PlannerDay(
             date=day, reason=reason, total=len(existing),
             slots=[slots[key] for key in sorted(slots)],

@@ -22,9 +22,13 @@ VALUES (1, FALSE, FALSE);
 ALTER TABLE appointments
     ADD COLUMN call_direction VARCHAR(10) NULL,
     ADD COLUMN campaign_id BIGINT UNSIGNED NULL,
-    ADD COLUMN campaign_snapshot VARCHAR(160) NULL,
+    ADD COLUMN campaign_snapshot VARCHAR(160) NULL;
+
+ALTER TABLE appointments
     ADD KEY idx_appointments_campaign (campaign_id),
-    ADD KEY idx_appointments_call_direction (call_direction),
+    ADD KEY idx_appointments_call_direction (call_direction);
+
+ALTER TABLE appointments
     ADD CONSTRAINT fk_appointments_campaign
         FOREIGN KEY (campaign_id) REFERENCES campaigns (id)
         ON DELETE RESTRICT ON UPDATE RESTRICT;

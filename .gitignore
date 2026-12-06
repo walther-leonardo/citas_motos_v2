@@ -221,3 +221,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Exportaciones legacy con datos personales y reportes locales
+/backend/legacy_import/

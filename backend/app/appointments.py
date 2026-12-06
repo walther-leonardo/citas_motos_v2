@@ -173,10 +173,11 @@ class AppointmentCancellationResponse(BaseModel):
 
 class AppointmentSearchItem(BaseModel):
     id: int
+    legacy_id_lg: int | None
     branch_id: int
     branch_name: str
     scheduled_date: date
-    scheduled_time: time
+    scheduled_time: time | None
     status: str
     plate: str
     customer_name: str
@@ -863,10 +864,11 @@ def search_appointments(
         rows = connection.execute(
             text(
                 f"""
-                SELECT a.id, a.branch_id, b.name AS branch_name,
+                SELECT a.id, a.legacy_id_lg, a.branch_id, b.name AS branch_name,
                        a.scheduled_date, CAST(a.scheduled_time AS CHAR) AS scheduled_time,
-                       a.status, a.plate, a.customer_name, a.document_number, a.phone, a.email,
-                       a.vehicle_model, a.vehicle_type,
+                       a.status, a.plate, a.customer_name,
+                       COALESCE(a.document_number, a.legacy_document_number_raw) AS document_number,
+                       a.phone, a.email, a.vehicle_model, a.vehicle_type,
                        a.service_level_1_snapshot, a.service_level_2_snapshot,
                        a.service_level_3_snapshot, a.comments,
                         a.call_direction, a.campaign_id, a.campaign_snapshot, a.created_date,
@@ -880,7 +882,7 @@ def search_appointments(
                     (
                         LOWER(COALESCE(a.plate, '')) LIKE LOWER(:pattern) ESCAPE '!'
                         OR LOWER(COALESCE(a.customer_name, '')) LIKE LOWER(:pattern) ESCAPE '!'
-                        OR LOWER(COALESCE(a.document_number, '')) LIKE LOWER(:pattern) ESCAPE '!'
+                        OR LOWER(COALESCE(a.document_number, a.legacy_document_number_raw, '')) LIKE LOWER(:pattern) ESCAPE '!'
                         OR LOWER(COALESCE(a.phone, '')) LIKE LOWER(:pattern) ESCAPE '!'
                     )
                 ORDER BY a.created_date DESC, a.id DESC
@@ -895,6 +897,8 @@ def search_appointments(
         item = dict(row)
         item["id"] = int(item["id"])
         item["branch_id"] = int(item["branch_id"])
+        if item["legacy_id_lg"] is not None:
+            item["legacy_id_lg"] = int(item["legacy_id_lg"])
         item["scheduled_time"] = _to_time(item["scheduled_time"])
         item["created_time"] = _to_time(item["created_time"])
         if item["created_by_user_id"] is not None:

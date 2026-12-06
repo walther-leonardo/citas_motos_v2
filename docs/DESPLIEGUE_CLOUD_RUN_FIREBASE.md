@@ -53,14 +53,15 @@ Configurar en Cloud Run (consola o CLI):
 Desde `backend`, una vez configuradas identidad, secretos y proyecto:
 
 ```powershell
-gcloud config set project ID_PROYECTO
+gcloud config set project planner-moto-2027
 gcloud meta list-files-for-upload
-gcloud run deploy citas-motos-api --source . --region REGION --allow-unauthenticated --min-instances 0 --max-instances 2
+gcloud run deploy citas-motos-api --source . --project=planner-moto-2027 --region=us-west1 --allow-unauthenticated --service-account=citas-motos-api@planner-moto-2027.iam.gserviceaccount.com --min-instances=0 --max-instances=2 --set-env-vars="TIDB_HOST=HOST_DE_ENV,TIDB_PORT=4000,TIDB_USER=USUARIO_DE_ENV,TIDB_DATABASE=citas_motos_v2,TIDB_CA_PATH=/etc/ssl/certs/ca-certificates.crt,FRONTEND_ORIGINS=https://planner-moto-2027.web.app" --set-secrets="TIDB_PASSWORD=tidb-password:latest,JWT_SECRET_KEY=jwt-secret:latest"
 ```
 
-La primera publicación necesita las variables y secretos indicados arriba
-en el servicio; incluirlos en el formulario de Cloud Run o con las opciones
-`--set-env-vars` y `--set-secrets` del comando. Si se usa CLI para crear
+Sustituir únicamente `HOST_DE_ENV` y `USUARIO_DE_ENV` con los valores
+`TIDB_HOST` y `TIDB_USER` de `backend/.env`. No copiar la contraseña ni
+la clave JWT en el terminal: Cloud Run las obtiene de Secret Manager.
+Confirmar facturación del proyecto antes del despliegue. Si se usa CLI para crear
 secretos, introducir sus valores por un método que no los imprima en el
 historial de PowerShell. Si `/health` funciona pero `/health/database` no, comprobar certificado,
 secreto, nombre de base y reglas de firewall del Public Endpoint en TiDB.

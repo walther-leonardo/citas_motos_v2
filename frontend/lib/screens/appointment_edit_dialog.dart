@@ -19,6 +19,10 @@ class _AppointmentEditDialogState extends State<AppointmentEditDialog> {
   ServiceOption? _first, _second, _third;
   bool _replaceService = false, _busy = false, _catalogBusy = false;
   String? _error;
+  BookingOptions? _options;
+  String? _direction;
+  int? _campaignId;
+  bool _directionChanged = false, _campaignChanged = false;
   static const _labels = {
     'plate': 'Placa *',
     'customer_name': 'Nombre *',
@@ -42,6 +46,9 @@ class _AppointmentEditDialogState extends State<AppointmentEditDialog> {
   @override
   void initState() {
     super.initState();
+    _direction = widget.appointment.values['call_direction'] as String?;
+    _campaignId = (widget.appointment.values['campaign_id'] as num?)?.toInt();
+    _loadBookingOptions();
     _fields = {
       for (final key in _labels.keys)
         key: TextEditingController(text: widget.appointment.text(key))
@@ -54,6 +61,15 @@ class _AppointmentEditDialogState extends State<AppointmentEditDialog> {
       c.dispose();
     }
     super.dispose();
+  }
+
+  Future<void> _loadBookingOptions() async {
+    try {
+      final options = await widget.api.getBookingOptions();
+      if (mounted) setState(() => _options = options);
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    }
   }
 
   Future<void> _loadCatalog() async {
@@ -123,6 +139,8 @@ class _AppointmentEditDialogState extends State<AppointmentEditDialog> {
           entry.key:
               entry.value.text.trim().isEmpty ? null : entry.value.text.trim(),
       };
+      if (_directionChanged) payload['call_direction'] = _direction;
+      if (_campaignChanged) payload['campaign_id'] = _campaignId;
       if (_replaceService) {
         payload.addAll({
           'service_level_1_id': _first!.id,
@@ -193,6 +211,50 @@ class _AppointmentEditDialogState extends State<AppointmentEditDialog> {
                               },
                             ),
                           ),
+                        if (_options != null) ...[
+                          DropdownButtonFormField<String>(
+                            key: ValueKey('edit-direction-$_direction'),
+                            initialValue: _direction,
+                            decoration: InputDecoration(labelText:
+                              'Origen de llamada${_options!.requireCallDirection ? ' *' : ' (opcional)'}'),
+                            items: const [
+                              DropdownMenuItem<String>(value: null, child: Text('Sin indicar')),
+                              DropdownMenuItem(value: 'inbound', child: Text('Entrante · llamó el cliente')),
+                              DropdownMenuItem(value: 'outbound', child: Text('Saliente · llamó la teleoperadora')),
+                            ],
+                            onChanged: _busy ? null : (v) => setState(() {
+                              _direction = v;
+                              _directionChanged = true;
+                            }),
+                            validator: (v) => _options!.requireCallDirection && v == null
+                                ? 'Selecciona el origen de la llamada.' : null,
+                          ),
+                          const SizedBox(height: 12),
+                          DropdownButtonFormField<int>(
+                            key: ValueKey('edit-campaign-$_campaignId'),
+                            initialValue: _campaignId,
+                            isExpanded: true,
+                            decoration: InputDecoration(labelText:
+                              'Campaña${_options!.requireCampaign ? ' *' : ' (opcional)'}'),
+                            items: [
+                              const DropdownMenuItem<int>(value: null, child: Text('Sin campaña')),
+                              if (_campaignId != null && !_options!.campaigns.any((c) => c.id == _campaignId))
+                                DropdownMenuItem<int>(
+                                  value: _campaignId,
+                                  child: Text('${widget.appointment.text('campaign_snapshot')} (inactiva)'),
+                                ),
+                              for (final campaign in _options!.campaigns)
+                                DropdownMenuItem(value: campaign.id, child: Text(campaign.name)),
+                            ],
+                            onChanged: _busy ? null : (v) => setState(() {
+                              _campaignId = v;
+                              _campaignChanged = true;
+                            }),
+                            validator: (v) => _options!.requireCampaign && v == null
+                                ? 'Selecciona una campaña.' : null,
+                          ),
+                          const SizedBox(height: 12),
+                        ],
                         Text('Servicio actual: ${[
                           for (var i = 1; i <= 3; i++)
                             widget.appointment

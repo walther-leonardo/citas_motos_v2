@@ -64,14 +64,14 @@ class _CitasMotosAppState extends State<CitasMotosApp> {
 
   @override
   Widget build(BuildContext context) {
-    const green = Color(0xFF34A853);
+    const brandRed = Color(0xFFD32F2F);
     final colorScheme = ColorScheme.fromSeed(
-      seedColor: green,
+      seedColor: brandRed,
       surface: Colors.white,
       brightness: Brightness.light,
     ).copyWith(
-      primary: green,
-      onPrimary: const Color(0xFF102B1A),
+      primary: brandRed,
+      onPrimary: Colors.white,
       secondary: const Color(0xFF4285F4),
     );
 

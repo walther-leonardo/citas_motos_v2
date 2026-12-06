@@ -18,10 +18,11 @@ router = APIRouter(
 
 class CallCenterAppointment(BaseModel):
     id: int
+    legacy_id_lg: int | None
     branch_id: int
     branch_name: str
     scheduled_date: date
-    scheduled_time: time
+    scheduled_time: time | None
     status: str
     plate: str
     customer_name: str
@@ -104,9 +105,11 @@ def list_call_center_appointments(
         rows = connection.execute(
             text(
                 f"""
-                SELECT a.id, a.branch_id, b.name AS branch_name,
+                SELECT a.id, a.legacy_id_lg, a.branch_id, b.name AS branch_name,
                        a.scheduled_date, CAST(a.scheduled_time AS CHAR) AS scheduled_time,
-                       a.status, a.plate, a.customer_name, a.document_number, a.phone, a.email,
+                       a.status, a.plate, a.customer_name,
+                        COALESCE(a.document_number, a.legacy_document_number_raw) AS document_number,
+                        a.phone, a.email,
                        a.vehicle_model, a.vehicle_type,
                        a.service_level_1_snapshot, a.service_level_2_snapshot,
                        a.service_level_3_snapshot, a.comments,
@@ -129,6 +132,7 @@ def list_call_center_appointments(
         item = dict(row)
         for integer_field in (
             "id",
+            "legacy_id_lg",
             "branch_id",
             "created_by_user_id",
             "cancelled_by_user_id",

@@ -176,7 +176,13 @@ def create_catalog_entry(
         with get_engine().begin() as connection:
             if parent_column:
                 parent = connection.execute(
-                    text(f"SELECT id FROM {_TABLES[level - 1]} WHERE id = :id AND is_active = TRUE"),
+                    text(
+                        "SELECT l2.id FROM service_level_2 AS l2 "
+                        "JOIN service_level_1 AS l1 ON l1.id = l2.service_level_1_id "
+                        "WHERE l2.id = :id AND l2.is_active = TRUE AND l1.is_active = TRUE"
+                        if level == 3 else
+                        "SELECT id FROM service_level_1 WHERE id = :id AND is_active = TRUE"
+                    ),
                     {"id": payload.parent_id},
                 ).first()
                 if parent is None:
@@ -213,7 +219,13 @@ def update_catalog_entry(
                 raise HTTPException(status_code=404, detail="Service not found.")
             if payload.is_active and parent_column:
                 parent = connection.execute(
-                    text(f"SELECT id FROM {_TABLES[level - 1]} WHERE id = :id AND is_active = TRUE"),
+                    text(
+                        "SELECT l2.id FROM service_level_2 AS l2 "
+                        "JOIN service_level_1 AS l1 ON l1.id = l2.service_level_1_id "
+                        "WHERE l2.id = :id AND l2.is_active = TRUE AND l1.is_active = TRUE"
+                        if level == 3 else
+                        "SELECT id FROM service_level_1 WHERE id = :id AND is_active = TRUE"
+                    ),
                     {"id": row[parent_column]},
                 ).first()
                 if parent is None:

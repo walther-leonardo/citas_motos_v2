@@ -7,6 +7,25 @@ La lectura offline del archivo exportado el 6 de diciembre de 2026 dio
 con hora NULL; no ocupan cupo en el planner. Las citas nuevas siguen exigiendo
 hora desde el API.
 
+## Horarios antiguos de 15 minutos
+
+El importador conserva la hora real de cada cita (por ejemplo, 08:15).
+No redondea a 08:00 ni a 08:20: así se evita falsificar el registro.
+La configuración de 20 minutos solo determina los tramos disponibles para
+citas nuevas. En el planner, una cita antigua de 08:15 se muestra dentro
+del tramo 08:00–08:20; al abrirla se ve su hora original. Disponibilidad,
+reservas y confirmación cuentan todas las citas del tramo, aunque sus horas
+antiguas no coincidan con el inicio del tramo nuevo.
+
+El CSV verificado contiene 47 citas futuras (7–12 de diciembre de 2026)
+en San Miguel y Surquillo. Cinco tramos agrupan más de dos citas antiguas:
+quedarán visibles con sobrecupo y sin capacidad para reservar nuevas citas.
+Las citas existentes fuera del horario configurado o en días cerrados se
+conservan y aparecen como no reservables. Revisar estas 47 citas en el
+planner tras la carga, especialmente las del 8 de diciembre, si la sede
+está marcada como cerrada.
+
+
 ## Preparar el esquema (TiDB de desarrollo)
 
 Antes de reiniciar el backend actualizado, ejecutar una vez

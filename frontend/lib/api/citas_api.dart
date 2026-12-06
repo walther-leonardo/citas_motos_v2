@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
+import 'export_file.dart';
+
 class ApiException implements Exception {
   const ApiException(this.statusCode, this.message);
 
@@ -407,6 +409,22 @@ class CitasApi {
   Future<void> setUserActive(int id, bool active) async {
     await _send('PATCH', '/api/v1/admin/users/$id/active',
         body: {'is_active': active});
+  }
+
+  Future<void> exportAppointments(Map<String, String> filters) async {
+    final uri = _baseUri.resolve('/api/v1/exports/appointments')
+        .replace(queryParameters: filters.isEmpty ? null : filters);
+    late http.Response response;
+    try {
+      response = await _http.get(uri, headers: _headers());
+    } on http.ClientException catch (error) {
+      throw ApiException(0, 'No se pudo conectar con el API: $error');
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ApiException(response.statusCode, _errorMessage(response));
+    }
+    saveExcelFile(response.bodyBytes,
+        'citas_motos_${plannerDate(limaToday())}.xlsx');
   }
 
   Future<Map<String, dynamic>> _send(

@@ -13,6 +13,12 @@ y `jwt-secret` (clave JWT actual: conservarla para no invalidar sesiones).
 Dar a la identidad del servicio Cloud Run acceso de lectura a ambos secretos.
 Activar Cloud Run, Cloud Build, Artifact Registry y Secret Manager.
 
+En Windows, instalar Google Cloud CLI y Firebase CLI (o usar el instalador
+independiente de Firebase CLI). Confirmar `gcloud --version` y
+`firebase --version`; autenticarse con la cuenta propietaria del proyecto.
+El equipo de desarrollo actual tiene Flutter, pero las CLI de Google y
+Firebase aún no están detectadas en el PATH.
+
 ## 2. API en Cloud Run
 
 `backend/Dockerfile` ejecuta FastAPI en `0.0.0.0:$PORT` con Python 3.12.
@@ -48,7 +54,12 @@ La primera publicación necesita las variables y secretos indicados arriba
 en el servicio; incluirlos en el formulario de Cloud Run o con las opciones
 `--set-env-vars` y `--set-secrets` del comando. Si se usa CLI para crear
 secretos, introducir sus valores por un método que no los imprima en el
-historial de PowerShell. Validar `/health` y `/health/database` en la URL
+historial de PowerShell. Si `/health` funciona pero `/health/database` no, comprobar certificado,
+secreto, nombre de base y reglas de firewall del Public Endpoint en TiDB.
+Cloud Run necesita salida de red hacia TiDB; si el firewall solo autoriza
+la IP de la laptop, esa regla no alcanza al contenedor. No subir el
+certificado descargado de la laptop: el contenedor usa el almacén CA del
+sistema para TLS verificado. Validar `/health` y `/health/database` en la URL
 HTTPS de Cloud Run antes de compilar el frontend. No poner `127.0.0.1`
 como URL del API en el build público.
 

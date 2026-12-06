@@ -7,17 +7,25 @@ archivo `.env` en GitHub o en Flutter Web.
 ## 1. Preparar proyecto de Google
 
 Usar un proyecto Firebase vinculado a Google Cloud con facturación habilitada.
-Anotar el ID del proyecto. Configurar alertas de presupuesto; una alerta no
-bloquea gastos. Crear en Secret Manager `tidb-password` (contraseña actual)
-y `jwt-secret` (clave JWT actual: conservarla para no invalidar sesiones).
+Proyecto creado: `planner-moto-2027` (número `542448839745`). Configurar alertas de presupuesto; una alerta no
+bloquea gastos. `tidb-password` y `jwt-secret` ya fueron creados por el usuario en Secret Manager.
 Dar a la identidad del servicio Cloud Run acceso de lectura a ambos secretos.
 Activar Cloud Run, Cloud Build, Artifact Registry y Secret Manager.
 
-En Windows, instalar Google Cloud CLI y Firebase CLI (o usar el instalador
-independiente de Firebase CLI). Confirmar `gcloud --version` y
-`firebase --version`; autenticarse con la cuenta propietaria del proyecto.
-El equipo de desarrollo actual tiene Flutter, pero las CLI de Google y
-Firebase aún no están detectadas en el PATH.
+Google Cloud CLI y Firebase CLI están instaladas y autenticadas en el
+terminal del usuario. Confirmar en esa terminal `gcloud --version` y
+`firebase --version` antes de desplegar.
+
+### Identidad de la API y secretos
+
+Crear una cuenta de servicio dedicada y conceder acceso de lectura a cada
+secreto, sin copiar su contenido en comandos:
+
+```powershell
+gcloud iam service-accounts create citas-motos-api --display-name="Citas Motos API" --project=planner-moto-2027
+gcloud secrets add-iam-policy-binding tidb-password --member="serviceAccount:citas-motos-api@planner-moto-2027.iam.gserviceaccount.com" --role="roles/secretmanager.secretAccessor" --project=planner-moto-2027
+gcloud secrets add-iam-policy-binding jwt-secret --member="serviceAccount:citas-motos-api@planner-moto-2027.iam.gserviceaccount.com" --role="roles/secretmanager.secretAccessor" --project=planner-moto-2027
+```
 
 ## 2. API en Cloud Run
 

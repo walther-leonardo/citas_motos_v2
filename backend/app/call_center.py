@@ -34,6 +34,9 @@ class CallCenterAppointment(BaseModel):
     service_level_2_snapshot: str | None
     service_level_3_snapshot: str | None
     comments: str | None
+    call_direction: str | None
+    campaign_id: int | None
+    campaign_snapshot: str | None
     created_date: date
     created_time: time | None
     created_by_user_id: int | None
@@ -106,7 +109,8 @@ def list_call_center_appointments(
                        a.status, a.plate, a.customer_name, a.document_number, a.phone, a.email,
                        a.vehicle_model, a.vehicle_type,
                        a.service_level_1_snapshot, a.service_level_2_snapshot,
-                       a.service_level_3_snapshot, a.comments, a.created_date,
+                       a.service_level_3_snapshot, a.comments,
+                        a.call_direction, a.campaign_id, a.campaign_snapshot, a.created_date,
                        CAST(a.created_time AS CHAR) AS created_time,
                        a.created_by_user_id, a.legacy_created_by_name,
                        a.cancelled_at, a.cancellation_reason, a.cancelled_by_user_id,

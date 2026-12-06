@@ -33,6 +33,9 @@ class PlannerAppointment(BaseModel):
     vehicle_model: str | None
     vehicle_type: str | None
     comments: str | None
+    call_direction: str | None
+    campaign_id: int | None
+    campaign_snapshot: str | None
     service_level_1_snapshot: str | None
     service_level_2_snapshot: str | None
     service_level_3_snapshot: str | None
@@ -109,6 +112,7 @@ def get_planner(branch_id: int = Query(gt=0)) -> PlannerResponse:
                        CAST(scheduled_time AS CHAR) AS scheduled_time, status,
                        plate, customer_name, phone, document_number, email,
                        vehicle_model, vehicle_type, comments,
+                        call_direction, campaign_id, campaign_snapshot,
                        service_level_1_snapshot, service_level_2_snapshot,
                        service_level_3_snapshot
                 FROM appointments

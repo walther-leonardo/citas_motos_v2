@@ -110,14 +110,16 @@ def get_planner(branch_id: int = Query(gt=0)) -> PlannerResponse:
             text("""
                 SELECT id, branch_id, scheduled_date,
                        CAST(scheduled_time AS CHAR) AS scheduled_time, status,
-                       plate, customer_name, phone, document_number, email,
+                       plate, customer_name, phone,
+                       COALESCE(document_number, legacy_document_number_raw) AS document_number,
+                       email,
                        vehicle_model, vehicle_type, comments,
                         call_direction, campaign_id, campaign_snapshot,
                        service_level_1_snapshot, service_level_2_snapshot,
                        service_level_3_snapshot
                 FROM appointments
                 WHERE branch_id=:branch_id AND scheduled_date BETWEEN :first AND :last
-                  AND status='scheduled'
+                  AND status='scheduled' AND scheduled_time IS NOT NULL
                 ORDER BY scheduled_date, scheduled_time, id
             """), params,
         ).mappings().all()

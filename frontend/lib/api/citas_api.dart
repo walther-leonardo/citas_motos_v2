@@ -427,6 +427,23 @@ class CitasApi {
         'citas_motos_${plannerDate(limaToday())}.xlsx');
   }
 
+  Future<List<CatalogEntry>> getCatalogEntries(int level) async =>
+      (await _sendList('GET', '/api/v1/admin/catalog/levels/$level'))
+          .map(CatalogEntry.fromJson).toList(growable: false);
+
+  Future<void> createCatalogEntry(int level, String name, int order,
+      int? parentId) async {
+    await _send('POST', '/api/v1/admin/catalog/levels/$level', body: {
+      'name': name, 'sort_order': order, 'parent_id': parentId,
+    });
+  }
+
+  Future<void> updateCatalogEntry(int level, CatalogEntry entry,
+      String name, int order, bool active) async {
+    await _send('PATCH', '/api/v1/admin/catalog/levels/$level/${entry.id}',
+        body: {'name': name, 'sort_order': order, 'is_active': active});
+  }
+
   Future<Map<String, dynamic>> _send(
     String method,
     String path, {
@@ -605,6 +622,20 @@ class ManagedUser {
   final int id;
   final String username, displayName, role;
   final bool canExport, isActive, mustChangePassword;
+}
+
+class CatalogEntry {
+  CatalogEntry.fromJson(Map<String, dynamic> json)
+      : id = (json['id'] as num).toInt(),
+        parentId = (json['parent_id'] as num?)?.toInt(),
+        name = json['name'] as String,
+        sortOrder = (json['sort_order'] as num).toInt(),
+        isActive = json['is_active'] as bool;
+
+  final int id, sortOrder;
+  final int? parentId;
+  final String name;
+  final bool isActive;
 }
 
 class PlannerSlot {

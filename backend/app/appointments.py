@@ -97,8 +97,8 @@ class AppointmentResponse(BaseModel):
     campaign_id: int | None
     campaign_snapshot: str | None
     created_date: date
-    created_time: time
-    created_by_user_id: int
+    created_time: time | None
+    created_by_user_id: int | None
 
 
 class AppointmentRescheduleRequest(BaseModel):
@@ -569,7 +569,8 @@ def cancel_appointment(
                     {
                         "status": BOOKED_STATUS,
                         "scheduled_date": appointment["scheduled_date"].isoformat(),
-                        "scheduled_time": _to_time(appointment["scheduled_time"]).isoformat(),
+                        "scheduled_time": (_to_time(appointment["scheduled_time"]).isoformat()
+                                           if appointment["scheduled_time"] is not None else None),
                     }
                 ),
                 "new_values": json.dumps(
@@ -1285,7 +1286,9 @@ def update_appointment(
                 """
                 SELECT id, branch_id, scheduled_date,
                        CAST(scheduled_time AS CHAR) AS scheduled_time,
-                       status, plate, customer_name, document_number, phone, email,
+                       status, plate, customer_name,
+                        COALESCE(document_number, legacy_document_number_raw) AS document_number,
+                        phone, email,
                        vehicle_model, vehicle_type, service_level_3_id,
                        service_level_1_snapshot, service_level_2_snapshot,
                        service_level_3_snapshot, comments,

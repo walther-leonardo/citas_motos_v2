@@ -60,6 +60,30 @@ class BranchOption {
       );
 }
 
+class CampaignOption {
+  CampaignOption.fromJson(Map<String, dynamic> json)
+      : id = (json['id'] as num).toInt(),
+        name = json['name'] as String,
+        sortOrder = (json['sort_order'] as num).toInt(),
+        isActive = json['is_active'] as bool;
+
+  final int id, sortOrder;
+  final String name;
+  final bool isActive;
+}
+
+class BookingOptions {
+  BookingOptions.fromJson(Map<String, dynamic> json)
+      : requireCallDirection = json['require_call_direction'] as bool,
+        requireCampaign = json['require_campaign'] as bool,
+        campaigns = (json['campaigns'] as List)
+            .map((item) => CampaignOption.fromJson(item as Map<String, dynamic>))
+            .toList(growable: false);
+
+  final bool requireCallDirection, requireCampaign;
+  final List<CampaignOption> campaigns;
+}
+
 class ServiceOption {
   const ServiceOption({
     required this.id,
@@ -279,6 +303,34 @@ class CitasApi {
     return data
         .map((item) => ServiceOption.fromJson(item))
         .toList(growable: false);
+  }
+
+  Future<BookingOptions> getBookingOptions() async =>
+      BookingOptions.fromJson(await _send('GET', '/api/v1/booking-options'));
+
+  Future<BookingOptions> getAdminBookingOptions() async =>
+      BookingOptions.fromJson(await _send('GET', '/api/v1/admin/booking-options'));
+
+  Future<void> saveBookingSettings(bool requireDirection, bool requireCampaign) async {
+    await _send('PUT', '/api/v1/admin/booking-options/settings', body: {
+      'require_call_direction': requireDirection,
+      'require_campaign': requireCampaign,
+    });
+  }
+
+  Future<void> createCampaign(String name) async {
+    await _send('POST', '/api/v1/admin/booking-options/campaigns',
+        body: {'name': name, 'sort_order': 0});
+  }
+
+  Future<void> renameCampaign(CampaignOption campaign, String name) async {
+    await _send('PUT', '/api/v1/admin/booking-options/campaigns/${campaign.id}',
+        body: {'name': name, 'sort_order': campaign.sortOrder});
+  }
+
+  Future<void> setCampaignActive(int id, bool active) async {
+    await _send('PATCH', '/api/v1/admin/booking-options/campaigns/$id/active',
+        query: {'active': '$active'});
   }
 
   Future<Availability> getAvailability(int branchId, DateTime date) async {
@@ -592,6 +644,10 @@ class PlannerAppointment {
         [for (var i = 1; i <= 3; i++) text('service_level_${i}_snapshot')]
             .where((s) => s.isNotEmpty)
             .join(' → '),
+        if (text('call_direction').isNotEmpty)
+          'Llamada: ${text('call_direction') == 'inbound' ? 'Entrante' : 'Saliente'}',
+        if (text('campaign_snapshot').isNotEmpty)
+          'Campaña: ${text('campaign_snapshot')}',
         if (text('comments').isNotEmpty) 'Comentarios: ${text('comments')}',
       ].join('\n');
 }

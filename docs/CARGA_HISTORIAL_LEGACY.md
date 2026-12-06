@@ -101,7 +101,7 @@ mantiene el cupo: validar conflictos por sede, fecha y tramo de 20 minutos.
 4. Con la API v2 detenida y respaldo verificado, retirar la cohorte de prueba
    con el procedimiento anterior. Confirmar cero filas importadas; generar
    un CSV convertido, comparar conteos, sedes e IDs contra la exportación
-   reciente, y ejecutar preflight antes de aplicar la carga definitiva.
+   reciente, y ejecutar preflight antes de aplicar la carga definitiva. Las\n   citas ya pasadas conservan su hora histórica de 15 minutos; la conversión\n   explícita se aplica solo a las citas futuras afectadas por el nuevo\n   horario, guardando el valor original en el campo legacy.
 5. Revisar las próximas citas por sede en el planner y contrastarlas con la
    web antigua; confirmar disponibilidad y búsqueda. **Solo entonces**
    habilitar el agendamiento real en v2. No borrar tablas de esquema, usuarios,

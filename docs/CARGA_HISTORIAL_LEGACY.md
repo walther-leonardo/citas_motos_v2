@@ -85,11 +85,9 @@ mantiene el cupo: validar conflictos por sede, fecha y tramo de 20 minutos.
 
 1. Hasta el corte, las teleoperadoras siguen creando las citas reales en la
    web antigua. La carga del 6 de diciembre es solo una simulación: **no
-   reemplaza la fuente del día del corte**. Anotar los IDs de las citas de
-   práctica creadas en v2; tienen `legacy_id_lg` nulo y no se retiran con
-   `remove_legacy_trial.py`. Antes de abrir v2 a la operación, revisar y
-   retirar expresamente las citas de práctica que no representen clientes
-   reales, incluidas las cinco pruebas anteriores.
+   reemplaza la fuente del día del corte**. Las citas nuevas hechas en v2
+   durante la práctica también son de prueba. Conservar el conteo inicial y
+   los reportes de la simulación para poder reconocer toda esta cohorte.
 2. Recibir la tabla de conversión y verificar si mapea citas individuales o
    tramos por sede, fecha y hora; no inferir desplazamientos de horarios ni
    sobreescribir citas sin un mapeo explícito. Validar que los cupos en los
@@ -98,8 +96,13 @@ mantiene el cupo: validar conflictos por sede, fecha y tramo de 20 minutos.
    Exportar una copia nueva y completa de logcitas desde la web antigua:
    debe incluir las citas registradas después del CSV usado en la simulación.
    Guardar el archivo original y su hash antes de transformarlo.
-4. Con la API v2 detenida y respaldo verificado, retirar la cohorte de prueba
-   con el procedimiento anterior. Confirmar cero filas importadas; generar
+4. Con la API v2 detenida, un respaldo verificado y el nuevo CSV listo,
+   retirar **todas** las citas de este entorno de práctica: tanto las
+   importadas como las creadas manualmente en v2. Hay que borrar primero
+   auditorías vinculadas y respetar la relación de reprogramaciones;
+   `remove_legacy_trial.py` por sí solo NO hace esta limpieza completa.
+   No ejecutar `DROP TABLE` ni borrar usuarios, horarios, sedes o catálogo.
+   Confirmar `COUNT(*) = 0` en `appointments` y `appointment_audit`; generar
    un CSV convertido, comparar conteos, sedes e IDs contra la exportación
    reciente, y ejecutar preflight antes de aplicar la carga definitiva. Las
    citas ya pasadas conservan su hora histórica de 15 minutos; la conversión

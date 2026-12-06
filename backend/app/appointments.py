@@ -851,7 +851,7 @@ def search_appointments(
         (
             LOWER(COALESCE(plate, '')) LIKE LOWER(:pattern) ESCAPE '!'
             OR LOWER(COALESCE(customer_name, '')) LIKE LOWER(:pattern) ESCAPE '!'
-            OR LOWER(COALESCE(document_number, '')) LIKE LOWER(:pattern) ESCAPE '!'
+            OR LOWER(COALESCE(document_number, legacy_document_number_raw, '')) LIKE LOWER(:pattern) ESCAPE '!'
             OR LOWER(COALESCE(phone, '')) LIKE LOWER(:pattern) ESCAPE '!'
         )
     """

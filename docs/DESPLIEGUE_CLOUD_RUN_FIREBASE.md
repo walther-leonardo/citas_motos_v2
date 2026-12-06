@@ -27,65 +27,102 @@ gcloud secrets add-iam-policy-binding tidb-password --member="serviceAccount:cit
 gcloud secrets add-iam-policy-binding jwt-secret --member="serviceAccount:citas-motos-api@planner-moto-2027.iam.gserviceaccount.com" --role="roles/secretmanager.secretAccessor" --project=planner-moto-2027
 ```
 
-## 2. API en Cloud Run
+## 2. API en Cloud Run (PowerShell)
 
-`backend/Dockerfile` ejecuta FastAPI en `0.0.0.0:$PORT` con Python 3.12.
-`backend/.gcloudignore` excluye `.env`, CSV históricos y certificados
-locales **del archivo fuente enviado a Cloud Build**; `.dockerignore`
-los excluye además del contexto de la imagen. Antes de enviar, comprobar
-`gcloud meta list-files-for-upload` desde `backend` y confirmar
-que no aparezcan `.env` ni `legacy_import`.
+Ya comprobaste `gcloud meta list-files-for-upload`: no aparecen `.env` ni
+`legacy_import/`. La carpeta `migrations/` sí puede aparecer en la lista,
+pero el Dockerfile solo copia `app/` y `requirements.txt` a la imagen final.
 
-Configurar en Cloud Run (consola o CLI):
+### A. Dar acceso a los secretos
 
-- Servicio: `citas-motos-api`; región a elegir cerca de TiDB y usuarios.
-- Acceso HTTP público: el navegador requiere llegar al API; los endpoints
-  operativos siguen usando autenticación propia. Restricción CORS:
-  `FRONTEND_ORIGINS=https://ID_PROYECTO.web.app,https://ID_PROYECTO.firebaseapp.com`.
-- Variables de entorno: `TIDB_HOST`, `TIDB_PORT=4000`, `TIDB_USER`,
-  `TIDB_DATABASE=citas_motos_v2`,
-  `TIDB_CA_PATH=/etc/ssl/certs/ca-certificates.crt`.
-- Secretos como variables: `TIDB_PASSWORD` desde `tidb-password` y
-  `JWT_SECRET_KEY` desde `jwt-secret`.
-- Iniciar con cero instancias mínimas y dos máximas. Ajustar después de
-  observar latencia y conexiones a TiDB.
+Si todavía no ejecutaste los tres comandos de la sección anterior, ejecútalos
+ahora. Si la cuenta de servicio ya fue creada, no repitas el comando
+`gcloud iam service-accounts create`; los dos comandos
+`gcloud secrets add-iam-policy-binding` sí se pueden volver a ejecutar.
 
-Desde `backend`, una vez configuradas identidad, secretos y proyecto:
+### B. Tomar dos valores de tu archivo local
+
+En `backend/.env`, busca solo estas líneas:
+
+- `TIDB_HOST=...`: copia el texto después del signo `=`.
+- `TIDB_USER=...`: copia el texto después del signo `=`.
+
+No copies `TIDB_PASSWORD` ni `JWT_SECRET_KEY` en la terminal: los
+leerá Cloud Run de Secret Manager. La ruta Windows de `TIDB_CA_PATH`
+tampoco se utiliza en Cloud Run; el contenedor usa su certificado CA
+del sistema operativo.
+
+Desde `backend`, asigna los dos valores en la misma terminal. Ejemplo
+ilustrativo, **reemplaza ambos textos**:
 
 ```powershell
-gcloud config set project planner-moto-2027
-gcloud meta list-files-for-upload
-gcloud run deploy citas-motos-api --source . --project=planner-moto-2027 --region=us-west1 --allow-unauthenticated --service-account=citas-motos-api@planner-moto-2027.iam.gserviceaccount.com --min-instances=0 --max-instances=2 --set-env-vars="TIDB_HOST=HOST_DE_ENV,TIDB_PORT=4000,TIDB_USER=USUARIO_DE_ENV,TIDB_DATABASE=citas_motos_v2,TIDB_CA_PATH=/etc/ssl/certs/ca-certificates.crt,FRONTEND_ORIGINS=https://planner-moto-2027.web.app" --set-secrets="TIDB_PASSWORD=tidb-password:latest,JWT_SECRET_KEY=jwt-secret:latest"
+$tidbHost = 'HOST_DE_TU_ENV'
+$tidbUser = 'USUARIO_DE_TU_ENV'
 ```
 
-Sustituir únicamente `HOST_DE_ENV` y `USUARIO_DE_ENV` con los valores
-`TIDB_HOST` y `TIDB_USER` de `backend/.env`. No copiar la contraseña ni
-la clave JWT en el terminal: Cloud Run las obtiene de Secret Manager.
-Confirmar facturación del proyecto antes del despliegue. Si se usa CLI para crear
-secretos, introducir sus valores por un método que no los imprima en el
-historial de PowerShell. Si `/health` funciona pero `/health/database` no, comprobar certificado,
-secreto, nombre de base y reglas de firewall del Public Endpoint en TiDB.
-Cloud Run necesita salida de red hacia TiDB; si el firewall solo autoriza
-la IP de la laptop, esa regla no alcanza al contenedor. No subir el
-certificado descargado de la laptop: el contenedor usa el almacén CA del
-sistema para TLS verificado. Validar `/health` y `/health/database` en la URL
-HTTPS de Cloud Run antes de compilar el frontend. No poner `127.0.0.1`
-como URL del API en el build público.
+### C. Desplegar
+
+Copia el bloque completo en la misma terminal de PowerShell:
+
+```powershell
+$deployArgs = @(
+  'run', 'deploy', 'citas-motos-api',
+  '--source=.',
+  '--project=planner-moto-2027',
+  '--region=us-west1',
+  '--allow-unauthenticated',
+  '--service-account=citas-motos-api@planner-moto-2027.iam.gserviceaccount.com',
+  '--min-instances=0',
+  '--max-instances=2',
+  "--set-env-vars=TIDB_HOST=$tidbHost,TIDB_PORT=4000,TIDB_USER=$tidbUser,TIDB_DATABASE=citas_motos_v2,TIDB_CA_PATH=/etc/ssl/certs/ca-certificates.crt,FRONTEND_ORIGINS=https://planner-moto-2027.web.app",
+  '--set-secrets=TIDB_PASSWORD=tidb-password:latest,JWT_SECRET_KEY=jwt-secret:latest'
+)
+gcloud @deployArgs
+```
+
+Se elige `us-west1` para la primera prueba. Si Google solicita habilitar
+APIs o crear un repositorio de imágenes para la compilación, sigue las
+indicaciones del proyecto `planner-moto-2027`. Al finalizar, Cloud Run
+mostrará una URL `https://...` para la API. No compartas los valores de
+`.env`; puedes compartir la URL y los mensajes del despliegue ocultando
+cualquier dato sensible.
+
+`--allow-unauthenticated` permite que el navegador llegue al API; el
+inicio de sesión de la aplicación sigue siendo necesario para las rutas
+operativas. Cloud Run obtiene `TIDB_PASSWORD` y `JWT_SECRET_KEY` desde
+Secret Manager mediante la cuenta de servicio dedicada.
+
+### D. Comprobar la API
+
+En PowerShell, desde cualquier carpeta:
+
+```powershell
+$apiUrl = (gcloud run services describe citas-motos-api --project=planner-moto-2027 --region=us-west1 --format='value(status.url)').Trim()
+$apiUrl
+Invoke-RestMethod "$apiUrl/health"
+Invoke-RestMethod "$apiUrl/health/database"
+```
+
+Las dos respuestas deben indicar `status: ok`; la segunda también
+`database: connected`. Si `/health` funciona y `/health/database`
+devuelve 503, revisar el nombre de base, conexión TLS, secretos y reglas de
+firewall del Public Endpoint de TiDB. La IP de tu laptop no es la IP de Cloud
+Run. No publicar la web todavía si la segunda prueba falla.
 
 ## 3. Flutter Web en Firebase Hosting
 
 `frontend/firebase.json` publica `build/web` y enruta rutas internas a
-`index.html`. Desde `frontend`, con Firebase CLI autenticada y el proyecto
-seleccionado:
+`index.html`. Desde `frontend`, en la **misma terminal** donde se definió `$apiUrl`,
+con Firebase CLI autenticada y Hosting activado en el proyecto:
 
 ```powershell
-flutter build web --release --dart-define=API_BASE_URL=https://URL_API_CLOUD_RUN
-firebase deploy --only hosting --project ID_PROYECTO
+flutter build web --release --dart-define="API_BASE_URL=$apiUrl"
+firebase deploy --only hosting --project planner-moto-2027
 ```
 
 La URL del API es pública porque forma parte del JavaScript servido al
 navegador; nunca incrustar claves en `--dart-define`. Validar login,
-planner, búsqueda y exportación en `https://ID_PROYECTO.web.app`. Para
+planner, búsqueda y exportación en `https://planner-moto-2027.web.app`. Para
 habilitar otro dominio, añadir su origen HTTPS exacto a
 `FRONTEND_ORIGINS` y crear nueva revisión de Cloud Run.
 

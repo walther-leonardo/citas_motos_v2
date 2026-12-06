@@ -5,6 +5,7 @@ import 'screens/auth_screens.dart';
 import 'screens/planner_screen.dart';
 import 'screens/schedule_admin_screen.dart';
 import 'screens/user_admin_screen.dart';
+import 'screens/export_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -119,7 +120,9 @@ class _CitasMotosAppState extends State<CitasMotosApp> {
       );
     }
     final admin = user.role == 'supervisor' || user.role == 'superadmin';
-    final selected = admin ? _page : 0;
+    final canExport = admin || user.canExport;
+    final exportIndex = 1 + (admin ? 1 : 0) + (user.role == 'superadmin' ? 1 : 0);
+    final selected = _page <= (canExport ? exportIndex : (admin ? 1 : 0)) ? _page : 0;
     return LayoutBuilder(builder: (context, constraints) {
       final wide = constraints.maxWidth >= 1000;
       final navigation = NavigationRail(
@@ -144,16 +147,23 @@ class _CitasMotosAppState extends State<CitasMotosApp> {
             selectedIcon: Icon(Icons.people),
             label: Text('Usuarios'),
           ),
+          if (canExport) const NavigationRailDestination(
+            icon: Icon(Icons.file_download_outlined),
+            selectedIcon: Icon(Icons.file_download),
+            label: Text('Exportar'),
+          ),
         ],
       );
       return Scaffold(body: Row(children: [
         navigation,
         const VerticalDivider(width: 1),
-        Expanded(child: switch (selected) {
-          0 => PlannerScreen(api: _api, user: user, onLogout: _logout),
-          1 => ScheduleAdminScreen(api: _api),
-          _ => UserAdminScreen(api: _api, currentUser: user),
-        }),
+        Expanded(child: selected == 0
+            ? PlannerScreen(api: _api, user: user, onLogout: _logout)
+            : admin && selected == 1
+                ? ScheduleAdminScreen(api: _api)
+                : user.role == 'superadmin' && selected == 2
+                    ? UserAdminScreen(api: _api, currentUser: user)
+                    : ExportScreen(api: _api)),
       ]));
     });
   }

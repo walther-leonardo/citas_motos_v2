@@ -7,6 +7,7 @@ import 'screens/schedule_admin_screen.dart';
 import 'screens/user_admin_screen.dart';
 import 'screens/export_screen.dart';
 import 'screens/catalog_admin_screen.dart';
+import 'screens/booking_options_admin_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -122,8 +123,17 @@ class _CitasMotosAppState extends State<CitasMotosApp> {
     }
     final admin = user.role == 'supervisor' || user.role == 'superadmin';
     final canExport = admin || user.canExport;
-    final exportIndex = 1 + (admin ? 2 : 0) + (user.role == 'superadmin' ? 1 : 0);
-    final selected = _page <= (canExport ? exportIndex : (admin ? 2 : 0)) ? _page : 0;
+    final maxIndex = (admin ? 3 : 0) +
+        (user.role == 'superadmin' ? 1 : 0) + (canExport ? 1 : 0);
+    final selected = _page <= maxIndex ? _page : 0;
+    final pages = <Widget>[
+      PlannerScreen(api: _api, user: user, onLogout: _logout),
+      if (admin) ScheduleAdminScreen(api: _api),
+      if (admin) CatalogAdminScreen(api: _api),
+      if (admin) BookingOptionsAdminScreen(api: _api),
+      if (user.role == 'superadmin') UserAdminScreen(api: _api, currentUser: user),
+      if (canExport) ExportScreen(api: _api),
+    ];
     return LayoutBuilder(builder: (context, constraints) {
       final wide = constraints.maxWidth >= 1000;
       final navigation = NavigationRail(
@@ -148,6 +158,11 @@ class _CitasMotosAppState extends State<CitasMotosApp> {
             selectedIcon: Icon(Icons.category),
             label: Text('Servicios'),
           ),
+          if (admin) const NavigationRailDestination(
+            icon: Icon(Icons.campaign_outlined),
+            selectedIcon: Icon(Icons.campaign),
+            label: Text('Campañas'),
+          ),
           if (user.role == 'superadmin') const NavigationRailDestination(
             icon: Icon(Icons.people_outline),
             selectedIcon: Icon(Icons.people),
@@ -163,15 +178,7 @@ class _CitasMotosAppState extends State<CitasMotosApp> {
       return Scaffold(body: Row(children: [
         navigation,
         const VerticalDivider(width: 1),
-        Expanded(child: selected == 0
-            ? PlannerScreen(api: _api, user: user, onLogout: _logout)
-            : admin && selected == 1
-                ? ScheduleAdminScreen(api: _api)
-                : admin && selected == 2
-                    ? CatalogAdminScreen(api: _api)
-                : user.role == 'superadmin' && selected == 3
-                    ? UserAdminScreen(api: _api, currentUser: user)
-                    : ExportScreen(api: _api)),
+        Expanded(child: pages[selected]),
       ]));
     });
   }

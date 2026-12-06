@@ -77,6 +77,12 @@ def get_admin_options() -> dict[str, Any]:
 @admin_router.put("/settings", response_model=Settings)
 def update_settings(payload: Settings) -> Settings:
     with get_engine().begin() as connection:
+        if payload.require_campaign:
+            active_count = connection.execute(
+                text("SELECT COUNT(*) FROM campaigns WHERE is_active = TRUE")
+            ).scalar_one()
+            if not active_count:
+                raise HTTPException(status_code=422, detail="Agrega una campaña activa antes de hacerla obligatoria.")
         updated = connection.execute(text("""
             UPDATE booking_settings SET require_call_direction = :direction,
                 require_campaign = :campaign WHERE id = 1
@@ -125,14 +131,32 @@ def set_campaign_active(campaign_id: int, active: bool) -> dict[str, Any]:
         """), {"id": campaign_id}).mappings().first()
         if current is None:
             raise HTTPException(status_code=404, detail="Campaign not found.")
+        if not active:
+            _guard_last_active_campaign(connection, campaign_id)
         connection.execute(text("UPDATE campaigns SET is_active = :active WHERE id = :id"),
                            {"active": active, "id": campaign_id})
     return {**dict(current), "is_active": active}
 
 
+def _guard_last_active_campaign(connection, campaign_id: int) -> None:
+    settings = read_settings(connection)
+    if not settings["require_campaign"]:
+        return
+    count = connection.execute(
+        text("SELECT COUNT(*) FROM campaigns WHERE is_active = TRUE AND id <> :id"),
+        {"id": campaign_id},
+    ).scalar_one()
+    if count == 0:
+        raise HTTPException(
+            status_code=422,
+            detail="Activa otra campaña o desactiva la obligatoriedad antes de retirar la última.",
+        )
+
+
 @admin_router.delete("/campaigns/{campaign_id}", status_code=204)
 def remove_campaign(campaign_id: int) -> Response:
     with get_engine().begin() as connection:
+        _guard_last_active_campaign(connection, campaign_id)
         updated = connection.execute(text(
             "UPDATE campaigns SET is_active = FALSE WHERE id = :id"
         ), {"id": campaign_id})

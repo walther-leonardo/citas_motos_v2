@@ -101,7 +101,10 @@ mantiene el cupo: validar conflictos por sede, fecha y tramo de 20 minutos.
 4. Con la API v2 detenida y respaldo verificado, retirar la cohorte de prueba
    con el procedimiento anterior. Confirmar cero filas importadas; generar
    un CSV convertido, comparar conteos, sedes e IDs contra la exportación
-   reciente, y ejecutar preflight antes de aplicar la carga definitiva. Las\n   citas ya pasadas conservan su hora histórica de 15 minutos; la conversión\n   explícita se aplica solo a las citas futuras afectadas por el nuevo\n   horario, guardando el valor original en el campo legacy.
+   reciente, y ejecutar preflight antes de aplicar la carga definitiva. Las
+   citas ya pasadas conservan su hora histórica de 15 minutos; la conversión
+   explícita se aplica solo a las citas futuras afectadas por el nuevo
+   horario, guardando el valor original en el campo legacy.
 5. Revisar las próximas citas por sede en el planner y contrastarlas con la
    web antigua; confirmar disponibilidad y búsqueda. **Solo entonces**
    habilitar el agendamiento real en v2. No borrar tablas de esquema, usuarios,
@@ -148,7 +151,9 @@ GROUP BY b.code ORDER BY b.code;
 
 Esperado para el CSV actual: 83 178 históricas; 83 178 IDs legacy únicos;
 46 sin hora; PAN 15 110, SM 22 225, SM_MML 23 525, SUR 22 318.
-El preflight conectado actual indica cinco IDs remapeados. Las cinco citas\nv2 anteriores siguen conservando su propio ID; su equivalente histórico\nqueda vinculado por `legacy_id_lg`.
+El preflight conectado actual indica cinco IDs remapeados. Las cinco citas
+v2 anteriores siguen conservando su propio ID; su equivalente histórico
+queda vinculado por `legacy_id_lg`.
 Comparar además muestras por fecha/sede y comprobar en búsqueda y Excel.
 La importación no crea datos de contacto faltantes: las cadenas vacías
 representan ausencia; los documentos largos se guardan completos en

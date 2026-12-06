@@ -80,7 +80,7 @@ class AppointmentResponse(BaseModel):
     id: int
     branch_id: int
     scheduled_date: date
-    scheduled_time: time
+    scheduled_time: time | None
     status: str
     plate: str
     customer_name: str

@@ -23,6 +23,25 @@ class PlannerScreen extends StatefulWidget {
 }
 
 class _PlannerScreenState extends State<PlannerScreen> {
+  static const _branchOrder = <String, int>{
+    'SUR': 0,
+    'SM': 1,
+    'SM_MML': 2,
+    'PAN': 3,
+  };
+
+  // Google-inspired colors: identify the active sede without changing appointment status colors.
+  Color get _branchColor => switch (_branch?.code.toUpperCase()) {
+        'SUR' => const Color(0xFF1A73E8),
+        'SM' => const Color(0xFF188038),
+        'SM_MML' => const Color(0xFFF9AB00),
+        'PAN' => const Color(0xFF00897B),
+        _ => const Color(0xFFB3261E),
+      };
+
+  Color get _branchOnColor =>
+      _branch?.code.toUpperCase() == 'SM_MML' ? Colors.black87 : Colors.white;
+
   List<BranchOption> _branches = [];
   BranchOption? _branch;
   PlannerData? _data;
@@ -106,8 +125,13 @@ class _PlannerScreenState extends State<PlannerScreen> {
       final branches = await widget.api.getBranches();
       if (!mounted) return;
       setState(() {
-        _branches = branches;
-        _branch = branches.isEmpty ? null : branches.first;
+        _branches = [...branches]
+          ..sort((a, b) {
+            final rank = (_branchOrder[a.code.toUpperCase()] ?? 100)
+                .compareTo(_branchOrder[b.code.toUpperCase()] ?? 100);
+            return rank != 0 ? rank : a.name.compareTo(b.name);
+          });
+        _branch = _branches.isEmpty ? null : _branches.first;
       });
       await _refresh();
     } catch (e) {
@@ -341,8 +365,19 @@ class _PlannerScreenState extends State<PlannerScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) {
+    final accent = _branchColor;
+    return Theme(
+      data: Theme.of(context).copyWith(
+        colorScheme: Theme.of(context).colorScheme.copyWith(
+          primary: accent,
+          onPrimary: _branchOnColor,
+        ),
+      ),
+      child: Scaffold(
         appBar: AppBar(
+          backgroundColor: accent,
+          foregroundColor: _branchOnColor,
           title: Text('Planner · ${_branch?.name ?? 'Citas Motos'}'),
           actions: [
             Padding(
@@ -367,8 +402,16 @@ class _PlannerScreenState extends State<PlannerScreen> {
                       child: DropdownButtonFormField<BranchOption>(
                         key: ValueKey(_branch?.id),
                         initialValue: _branch,
-                        decoration: const InputDecoration(
-                            labelText: 'Sede', isDense: true),
+                        decoration: InputDecoration(
+                            labelText: 'Sede',
+                            isDense: true,
+                            filled: true,
+                            fillColor: Color.alphaBlend(
+                                accent.withValues(alpha: 0.12), Colors.white),
+                            enabledBorder: OutlineInputBorder(
+                                borderSide: BorderSide(color: accent, width: 2)),
+                            focusedBorder: OutlineInputBorder(
+                                borderSide: BorderSide(color: accent, width: 2))),
                         items: [
                           for (final b in _branches)
                             DropdownMenuItem(value: b, child: Text(b.name))
@@ -427,7 +470,9 @@ class _PlannerScreenState extends State<PlannerScreen> {
                   : AbsorbPointer(
                       absorbing: _loading || _busy, child: _grid())),
         ]),
-      );
+      ),
+    );
+  }
 
   Widget _trash() => DragTarget<PlannerAppointment>(
         onWillAcceptWithDetails: (_) => !_busy && !_dialogOpen && !_loading,
@@ -503,7 +548,9 @@ class _PlannerScreenState extends State<PlannerScreen> {
                         decoration: BoxDecoration(
                             color: d.reason != null
                                 ? Colors.grey.shade200
-                                : const Color(0xFFE8EDF3),
+                                : Color.alphaBlend(
+                                    _branchColor.withValues(alpha: 0.10),
+                                    Colors.white),
                             border: const Border(
                                 right: BorderSide(color: Colors.white))),
                         padding: const EdgeInsets.all(6),

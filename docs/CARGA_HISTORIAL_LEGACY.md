@@ -1,0 +1,80 @@
+# Carga controlada del historial de logcitas
+
+El CSV completo contiene datos personales y permanece en
+`backend/legacy_import/logcitas.csv` (ignorado por Git).
+La lectura offline del archivo exportado el 6 de diciembre de 2026 dio
+83 178 filas, incluidas 46 con hora desconocida. Se preservan como historial
+con hora NULL; no ocupan cupo en el planner. Las citas nuevas siguen exigiendo
+hora desde el API.
+
+## Preparar el esquema (TiDB de desarrollo)
+
+Antes de reiniciar el backend actualizado, ejecutar una vez
+`backend/migrations/006_legacy_history.sql` en el SQL Editor de TiDB.
+No modifica citas ni horarios actuales: permite hora NULL en históricos,
+amplía nombre/placa, añade ID de origen y un campo para documentos extensos.
+Cada ALTER es independiente: si falla una sentencia, detenerse e inspeccionar
+el esquema; no volver a ejecutar todo el archivo.
+
+## Previsualización (sin escrituras)
+
+Desde `backend`, con el entorno virtual activo:
+
+```powershell
+python migrations/import_legacy.py --csv legacy_import/logcitas.csv --out legacy_import/reporte/preflight_offline.json --offline
+```
+
+No requiere TiDB. Después de aplicar 006, consultar también las colisiones
+reales con las citas v2 en TiDB, todavía sin escribir:
+
+```powershell
+python migrations/import_legacy.py --csv legacy_import/logcitas.csv --out legacy_import/reporte/preflight_tidb.json
+```
+
+Compartir solo `preflight_tidb.json`; informa cuántas filas están pendientes,
+cuántos IDs legacy coinciden con IDs v2 y el SHA-256 del CSV. Este archivo no
+contiene datos de clientes. No compartir `logcitas.csv`.
+
+## Aplicar y conciliar (cuando se apruebe el preflight)
+
+Detener escrituras de la API y respaldar TiDB. Usar el mismo CSV verificado.
+El modo `--apply` requiere el SHA-256 emitido en el preflight y el nombre
+exacto de la base de destino, para evitar cargar un archivo o base diferente:
+
+```powershell
+python migrations/import_legacy.py --csv legacy_import/logcitas.csv --out legacy_import/reporte/carga.json --apply --expected-sha256 <SHA256_DEL_PREFLIGHT> --database citas_motos_v2
+```
+
+Las filas ya importadas se detectan por `legacy_id_lg`, de modo que una
+reanudación no inserta duplicados. Los IDs históricos libres siguen siendo
+el ID visible; únicamente los que ya pertenecen a una cita v2 reciben un
+ID nuevo por encima del máximo y mantienen su `legacy_id_lg` original.
+No usar a la vez la aplicación para crear citas durante la carga.
+
+Verificaciones en TiDB:
+
+```sql
+SELECT COUNT(*) AS historicas,
+       COUNT(DISTINCT legacy_id_lg) AS ids_legacy,
+       SUM(scheduled_time IS NULL) AS sin_hora,
+       SUM(id <> legacy_id_lg) AS ids_remapeados
+FROM appointments
+WHERE legacy_id_lg IS NOT NULL;
+
+SELECT b.code, COUNT(*) AS historicas
+FROM appointments a JOIN branches b ON b.id = a.branch_id
+WHERE a.legacy_id_lg IS NOT NULL
+GROUP BY b.code ORDER BY b.code;
+```
+
+Esperado para el CSV actual: 83 178 históricas; 83 178 IDs legacy únicos;
+46 sin hora; PAN 15 110, SM 22 225, SM_MML 23 525, SUR 22 318.
+El número de IDs remapeados se determina con el preflight conectado.
+Comparar además muestras por fecha/sede y comprobar en búsqueda y Excel.
+La importación no crea datos de contacto faltantes: las cadenas vacías
+representan ausencia; los documentos largos se guardan completos en
+`legacy_document_number_raw`.
+
+Si la fuente PostgreSQL recibe citas nuevas entre la exportación y el corte,
+hacer una nueva exportación y repetir el preflight. Nunca mezclar los
+conteos de dos archivos distintos.

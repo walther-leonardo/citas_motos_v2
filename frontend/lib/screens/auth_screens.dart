@@ -57,6 +57,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Scaffold(
+      backgroundColor: const Color(0xFFFFF8F7),
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
@@ -71,8 +72,13 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Icon(Icons.two_wheeler, size: 54, color: colors.primary),
-                      const SizedBox(height: 12),
+                      Image.asset(
+                        'assets/panaautos_honda.png',
+                        height: 86,
+                        fit: BoxFit.contain,
+                        semanticLabel: 'PanaAutos y Honda Motos',
+                      ),
+                      const SizedBox(height: 16),
                       Text(
                         'Citas Motos',
                         textAlign: TextAlign.center,

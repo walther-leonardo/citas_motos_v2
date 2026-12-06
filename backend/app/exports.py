@@ -15,7 +15,7 @@ from app.security import get_authenticated_user
 router = APIRouter(prefix="/api/v1/exports", tags=["exports"])
 
 COLUMNS = [
-    ("ID de cita", "id"), ("ID de sede", "branch_id"), ("Sede", "branch_name"),
+    ("ID de cita", "id"), ("ID histórico", "legacy_id_lg"), ("ID de sede", "branch_id"), ("Sede", "branch_name"),
     ("Fecha agendada", "scheduled_date"), ("Hora agendada", "scheduled_time"),
     ("Estado", "status"), ("Placa", "plate"), ("Cliente", "customer_name"),
     ("Documento", "document_number"), ("Teléfono", "phone"), ("Correo", "email"),
@@ -80,9 +80,11 @@ def export_appointments(
     where_clause = " AND ".join(conditions) if conditions else "1 = 1"
 
     sql = text(f"""
-        SELECT a.id, a.branch_id, b.name AS branch_name,
+        SELECT a.id, a.legacy_id_lg, a.branch_id, b.name AS branch_name,
                a.scheduled_date, CAST(a.scheduled_time AS CHAR) AS scheduled_time,
-               a.status, a.plate, a.customer_name, a.document_number, a.phone,
+               a.status, a.plate, a.customer_name,
+                COALESCE(a.document_number, a.legacy_document_number_raw) AS document_number,
+                a.phone,
                a.email, a.vehicle_model, a.vehicle_type,
                a.service_level_1_snapshot, a.service_level_2_snapshot,
                a.service_level_3_snapshot, a.comments,

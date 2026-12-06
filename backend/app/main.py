@@ -10,6 +10,7 @@ from app.api_clients import router as api_clients_router
 from app.appointments import router as appointments_router
 from app.call_center import router as call_center_router
 from app.availability import router as availability_router
+from app.catalog import admin_router as catalog_admin_router
 from app.catalog import router as catalog_router
 from app.planner import router as planner_router
 from app.schedules import router as schedules_router
@@ -45,6 +46,7 @@ app.include_router(users_router)
 app.include_router(exports_router)
 app.include_router(schedules_router)
 app.include_router(catalog_router)
+app.include_router(catalog_admin_router)
 app.include_router(planner_router)
 app.include_router(availability_router)
 

@@ -49,7 +49,7 @@ Las filas ya importadas se detectan por `legacy_id_lg`, de modo que una
 reanudación no inserta duplicados. Los IDs históricos libres siguen siendo
 el ID visible; únicamente los que ya pertenecen a una cita v2 reciben un
 ID nuevo por encima del máximo y mantienen su `legacy_id_lg` original.
-No usar a la vez la aplicación para crear citas durante la carga.
+No usar a la vez la aplicación para crear citas durante la carga. Al terminar,\nel importador ejecuta `ALTER TABLE appointments AUTO_INCREMENT = 0` para\nlimpiar la caché de IDs automáticos de TiDB antes de reabrir la API.\nSi falla o se interrumpe tras insertar algunos lotes, mantener la API detenida\ny repetir el mismo comando: omitirá los `legacy_id_lg` ya presentes y\nejecutará el ajuste de IDs al finalizar. Si ese ajuste falla otra vez,\nejecutar manualmente `ALTER TABLE appointments AUTO_INCREMENT = 0;` en\nTiDB antes de volver a crear citas. No usar `FORCE`.
 
 Verificaciones en TiDB:
 
@@ -69,7 +69,7 @@ GROUP BY b.code ORDER BY b.code;
 
 Esperado para el CSV actual: 83 178 históricas; 83 178 IDs legacy únicos;
 46 sin hora; PAN 15 110, SM 22 225, SM_MML 23 525, SUR 22 318.
-El número de IDs remapeados se determina con el preflight conectado.
+El preflight conectado actual indica cinco IDs remapeados. Las cinco citas\nv2 anteriores siguen conservando su propio ID; su equivalente histórico\nqueda vinculado por `legacy_id_lg`.
 Comparar además muestras por fecha/sede y comprobar en búsqueda y Excel.
 La importación no crea datos de contacto faltantes: las cadenas vacías
 representan ausencia; los documentos largos se guardan completos en

@@ -28,6 +28,7 @@ LENGTHS = {
     "TipoLlamada": 180, "Usuario": 100, "Sede": 100,
 }
 DATE_FORMATS = ("%Y-%m-%d", "%d-%m-%Y", "%d/%m/%Y")
+EMPTY_MARKERS = {"", ".", "..", "-", "null", "n/a", "s/d"}
 
 
 def clean(value: str | None) -> str:
@@ -114,7 +115,7 @@ def inspect(source: Path, report_dir: Path, delimiter: str) -> dict:
                 if clean(row.get("FechaEliminado")):
                     counts["canceladas_marcadas"] += 1
                 for field in ("Placa", "Nombre", "Telefono"):
-                    if not clean(row.get(field)):
+                    if clean(row.get(field)).casefold() in EMPTY_MARKERS:
                         problems.append((field, "Dato requerido ausente"))
                 for field, maximum in LENGTHS.items():
                     if len(clean(row.get(field))) > maximum:

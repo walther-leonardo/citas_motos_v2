@@ -1,0 +1,245 @@
+👾 1. Open the frontend folder
+Start here whenever you open a new PowerShell window:
+
+Set-Location "C:\Users\walth\Documents\FlutterProjects\citas_motos_v2\frontend"
+
+Confirm your current folder:
+
+Get-Location
+
+List its files, including hidden configuration files:
+
+Get-ChildItem -Force
+
+👾 2. Check your development tools
+
+flutter --version
+dart --version
+firebase --version
+
+For a more complete environment diagnosis:
+
+flutter doctor -v
+
+This checks Flutter and installed development tools. For this web project, focus on Flutter and Chrome; Android-related warnings may not affect web development.
+Check whether Flutter detects Chrome:
+
+flutter devices
+
+👾 3. Check the frontend code
+Download the dependencies declared in pubspec.yaml:
+
+flutter pub get
+
+Analyze the code for errors and warnings:
+
+flutter analyze
+
+Run the existing automated tests:
+
+flutter test
+
+To see available dependency updates:
+
+flutter pub outdated
+
+👾 4. Run the website locally
+Your frontend defaults to the backend address http://127.0.0.1:8000.
+If the backend is already running on your laptop:
+
+flutter run -d chrome --web-port=5000
+
+👾 5. Check the published Firebase website
+Check whether the public address responds:
+
+$webUrl = "https://planner-moto-2027.web.app"
+
+try {
+    $response = Invoke-WebRequest -Uri $webUrl -UseBasicParsing -TimeoutSec 30
+    "HTTP status: $($response.StatusCode)"
+}
+catch {
+    "Website check failed: $($_.Exception.Message)"
+}
+
+Expected result: HTTP status: 200
+
+Open the published site:
+
+Start-Process "https://planner-moto-2027.web.app"
+
+👾 6. Check the backend used by the frontend
+With Google Cloud CLI installed and signed into the correct account, retrieve the configured API address:
+
+$apiUrl = gcloud run services describe citas-motos-api --project=planner-moto-2027 --region=us-west1 --format="value(status.url)"
+
+if ($LASTEXITCODE -eq 0 -and $apiUrl) {
+    $apiUrl = $apiUrl.Trim()
+    "API address: $apiUrl"
+}
+else {
+    throw "Could not retrieve the API address. Check your Google Cloud login and project access."
+}
+
+Then check the API and its database connection:
+
+Invoke-RestMethod -Uri "$apiUrl/health" -TimeoutSec 60
+Invoke-RestMethod -Uri "$apiUrl/health/database" -TimeoutSec 60
+
+You can also run your local frontend against that Cloud Run API:
+
+flutter run -d chrome --web-port=5000 --dart-define="API_BASE_URL=$apiUrl"
+
+👾 8. Build the frontend without publishing
+First retrieve $apiUrl using section 6. Then:
+
+flutter build web --release --dart-define="API_BASE_URL=$apiUrl"
+
+This generates the deployable files in: frontend\build\web
+Confirm that the main file exists:
+
+Test-Path .\build\web\index.html
+
+👾 9. Publish an update — only when ready
+From the frontend folder, after a successful build:
+
+firebase deploy --only hosting --project planner-moto-2027
+
+--------------------------------------------------------------------------------
+
+👽
+Environment             Where it runs	                Where to see errors
+Local backend           Your laptop	PowerShell          running Uvicorn
+Published backend       Google Cloud Run                Cloud Run logs
+
+👽 1. Open the backend and activate Python
+
+Set-Location "C:\Users\walth\Documents\FlutterProjects\citas_motos_v2"
+.\.venv\Scripts\Activate.ps1
+Set-Location .\backend
+
+Check the Python executable:
+
+python -c "import sys; print(sys.executable)"
+
+Its path should include this project’s .venv.
+Check the version and installed dependency consistency:
+
+python --version
+python -m pip check
+
+Expected dependency result: No broken requirements found.
+If dependencies are missing, install the versions specified by the project:
+
+python -m pip install -r requirements.txt
+
+👽 2. Check whether the local configuration exists
+From the backend folder:
+
+Test-Path .\.env
+
+Expected result: True.
+Open it locally if you need to review the configuration:
+
+notepad .\.env
+
+It contains database credentials and the JWT secret. Keep its contents private.
+
+👽 3. Start the local backend
+From the backend folder, with .venv active:
+
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+
+Expected startup messages include:
+
+Uvicorn running on http://127.0.0.1:8000
+Application startup complete.
+
+Keep this terminal open. It displays requests and application errors.
+--reload restarts the server when Python files change during development. Uvicorn
+To stop it, press Ctrl+C in that terminal. This stops only your local backend.
+
+👽 4. Check the local API
+Open a second PowerShell window while the backend is running.
+Check whether the API responds:
+
+Invoke-RestMethod -Uri "http://127.0.0.1:8000/health" -TimeoutSec 30
+
+Expected:
+status
+------
+ok
+
+Check its connection to TiDB:
+
+Invoke-RestMethod -Uri "http://127.0.0.1:8000/health/database" -TimeoutSec 60
+
+Expected:
+status database
+------ --------
+ok     connected
+
+👽 5. Open the API documentation
+
+Start-Process "http://127.0.0.1:8000/docs"
+
+👽 6. Check whether port 8000 is occupied
+Useful when you see “address already in use”:
+
+Get-NetTCPConnection -LocalPort 8000 -State Listen -ErrorAction SilentlyContinue | Select-Object LocalAddress, LocalPort, OwningProcess
+
+Identify the listening process:
+
+Get-NetTCPConnection -LocalPort 8000 -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Get-Process -Id $_.OwningProcess } | Select-Object Id, ProcessName, Path -Unique
+
+If it belongs to your earlier Uvicorn session, return to that terminal and stop it with Ctrl+C.
+
+🐻 7. Check your Google Cloud account
+These commands inspect your CLI installation and current account:
+
+gcloud --version
+gcloud auth list
+gcloud config get-value project
+
+The expected project is: planner-moto-2027
+
+The following commands specify the project explicitly, so they do not depend on your default project.
+If you need to sign in:
+
+gcloud auth login
+
+🐻 8. Retrieve the published backend address
+
+$apiUrl = gcloud run services describe citas-motos-api --project=planner-moto-2027 --region=us-west1 --format="value(status.url)"
+
+if ($LASTEXITCODE -eq 0 -and $apiUrl) {
+    $apiUrl = $apiUrl.Trim()
+    "Backend URL: $apiUrl"
+}
+else {
+    throw "Could not retrieve the backend URL. Check your Google Cloud login and project access."
+}
+
+🐻 9. Check the published API and database
+After retrieving $apiUrl:
+
+Invoke-RestMethod -Uri "$apiUrl/health" -TimeoutSec 60
+
+Invoke-RestMethod -Uri "$apiUrl/health/database" -TimeoutSec 60
+
+Expected results are ok and connected, just like the local checks.
+Open the published API documentation:
+
+Start-Process "$apiUrl/docs"
+
+🐻 10. Read Cloud Run logs
+Read up to 50 recent entries from the last hour:
+
+gcloud run services logs read citas-motos-api --project=planner-moto-2027 --region=us-west1 --freshness=1h --limit=50
+
+Read entries classified as errors or higher from the last day:
+
+gcloud run services logs read citas-motos-api --project=planner-moto-2027 --region=us-west1 --freshness=1d --limit=50 --log-filter="severity>=ERROR"
+
+These commands read existing logs and then finish; they do not continuously monitor the service.
+

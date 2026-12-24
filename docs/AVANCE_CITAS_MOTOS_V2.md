@@ -2,12 +2,12 @@
 
 ## Estado actual
 
-- Última actualización: 2026-12-23 18:28, America/Lima (UTC-05:00).
-- Etapa: reset completo, carga del CSV actualizado y conciliación terminados en TiDB.
-- Resultado: 83 716 citas importadas; cero auditorías anteriores y cero reservas temporales. No se conservaron citas de prueba fuera del CSV nuevo.
-- Siguiente acción: revisar visualmente búsqueda, detalle, planner y exportación en v2 antes de habilitar operación real. Confirmar que las teleoperadoras usarán v2 y que no habrá nuevas escrituras legacy después de esta exportación. No repetir el reset ni importar otra vez sin inspeccionar el estado real.
+- Última actualización: 2026-12-23 19:25, America/Lima (UTC-05:00).
+- Etapa: planner validado visualmente por el usuario; limpieza adicional de campaña, dos cuentas inactivas y horarios completada y comprobada.
+- Resultado: 83 716 citas preservadas; cero auditorías y reservas; cero campañas; solo el superadministrador original; cuatro versiones limpias de horarios (28 días configurados).
+- Siguiente acción: actualizar las pantallas de Usuarios, Campañas y Horarios para revisión visual y crear las cuentas/campañas operativas que el usuario defina. Confirmar activación operativa y continuidad de la pausa legacy. No repetir el reset de citas ni limpiar nuevamente la configuración ya validada.
 - Repositorio: `C:\Users\walth\Documents\FlutterProjects\citas_motos_v2`.
-- Rama: `feature/v2-foundation`; último commit observado: `f20f523` (`docs: record initial local access verification`), guardado por el usuario. Remoto origin: `https://github.com/walther-leonardo/citas_motos_v2.git`. No se verificó el remoto en red.
+- Rama: `feature/v2-foundation`; último commit observado: `8038438` (`mejoras`), guardado por el usuario. Git estaba limpio al reanudar. Remoto origin: `https://github.com/walther-leonardo/citas_motos_v2.git`. No se verificó el remoto en red.
 
 ## Decisiones y alcance confirmados
 
@@ -17,6 +17,7 @@
 - PostgreSQL legacy está en Azure; DBeaver y la exportación del usuario son suficientes. No modificar legacy ni pedir credenciales en chat.
 - Para una nueva exportación: abrir `backend/migrations/003_export_legacy.sql` en DBeaver sobre la conexión PostgreSQL legacy, ejecutar su SELECT y exportar todo el resultado como CSV UTF-8, con encabezados y separador coma, dentro de `backend/legacy_import/` (ignorado por Git). No sobrescribir la fuente usada sin registrar su nueva huella y diagnóstico.
 - Sin autorización para commit ni push. No cambiar permisos ni sobrescribir cambios ajenos. Mantener este documento como registro único de avance y releerlo al reanudar.
+- Alcance posterior confirmado a las 19:22: eliminar la única campaña añadida y las dos cuentas inactivas (IDs 30001 y 30002), conservando al superadministrador (ID 1). Para horarios, el usuario eligió una configuración limpia por sede con el horario acordado, en vez de dejarlos vacíos. Se conservan servicios SAP, integraciones, sedes y las citas recién importadas. Sin respaldos de estos datos de prueba, conforme a la instrucción vigente.
 
 ## Operaciones realmente ejecutadas y validación
 
@@ -31,20 +32,23 @@
 - Planner comprobado contra TiDB mediante sus funciones de lectura (sin transporte HTTP ni autenticación): 15 días por sede, del 2026-12-23 al 2027-01-06. Coincidieron todos los IDs y horas originales esperados: 73 citas SM, 47 SUR y cero PAN/SM_MML; sin duplicados. Los 17 tramos con sobrecupo (11 SM, seis SUR) tienen cero cupos libres y no admiten reservas nuevas. No se modificaron sus horas.
 - El CSV incluye 121 citas desde el 23 de diciembre hasta el 11 de enero; 120 están en la ventana actual del planner. La restante queda fuera del horizonte de 14 días, sin perderse de la base. Setenta conservan horas no alineadas al inicio de un tramo de 20 minutos.
 - No se consultó ni modificó PostgreSQL legacy. No se ejecutaron despliegues ni cambios de esquema. La pausa de ambas aplicaciones fue confirmada por el usuario; Codex no detuvo ni reactivó servicios locales o remotos.
+- Limpieza adicional confirmada tras COMMIT a las 19:24:42: eliminadas la campaña ID 1 y las cuentas inactivas IDs 30001/30002. Superadministrador ID 1 comparado en todas sus columnas y conservado intacto, sin cambiar contraseña, permisos ni estado. Las nueve versiones previas de horarios (63 días) se sustituyeron por una por cada sede, vigente desde 2026-12-23, sin fecha de fin: lunes a viernes 07:00–18:00, sábado 07:00–13:00, domingo cerrado, 20 minutos y dos cupos. Nuevas versiones con autor NULL por ser mantenimiento SQL; no se simuló una sesión de usuario del API. Sin respaldo, conforme a la instrucción del usuario.
+- Se comprobaron las dependencias antes de borrar y las huellas de las once tablas protegidas antes/después y tras COMMIT: citas, auditorías, reservas, sedes, roles, catálogo, cierres, opciones de formulario e integración sin cambios. No se eliminaron servicios ni la integración Call center. Continúan cero cierres puntuales y los campos de origen/campaña opcionales.
+- Validación posterior (19:25): planner nuevamente conciliado contra IDs/horas del CSV en las cuatro sedes; 73 citas SM y 47 SUR visibles, sin pérdida ni duplicados; los mismos 17 sobrecupos siguen bloqueados. La función de opciones de agendamiento devuelve campañas vacías y campos opcionales, sin impedir el formulario. No se crearon citas de prueba para verificar esta limpieza. Pendiente revisión visual de las pantallas administrativas; estas comprobaciones directas no prueban transporte HTTP ni autenticación.
 
 ## Archivos y evidencias locales
 
 - Único archivo versionado modificado en esta sesión: `docs/AVANCE_CITAS_MOTOS_V2.md`. No se modificó código de la aplicación.
 - Fuentes, scripts operativos y reportes permanecen en `backend/legacy_import/`, ignorados por Git. No subir ese directorio: contiene exportaciones personales.
 - Reportes agregados en `backend/legacy_import/reporte/`: `preflight_actualizado_offline_20261223.json`, `diagnostico_futuras_actualizado_20261223.json`, `reset_and_import_20261223.report.json`, `carga_actualizado_20261223.json` y `planner_after_import_20261223.json`.
-- Scripts locales: `reset_and_import_20261223.py` ejecutó reset/carga/conciliación; `verify_planner_after_import_20261223.py` validó el planner. `reset_citas_20261223.py` aportó utilidades; su flujo de respaldo nunca se ejecutó y quedó cancelado por el usuario. No volver a ejecutar el script de reset para comprobar el estado.
-- Para guardar manualmente este hito: incluir solo `docs/AVANCE_CITAS_MOTOS_V2.md`; mensaje sugerido `docs: record full appointment reset and validated legacy reload`.
+- Scripts locales: `reset_and_import_20261223.py` ejecutó reset/carga/conciliación; `verify_planner_after_import_20261223.py` validó el planner y se reutilizó tras limpiar configuración. `reset_citas_20261223.py` aportó utilidades; su flujo de respaldo nunca se ejecutó y quedó cancelado por el usuario. `reset_configuration_20261223.py` ejecutó la limpieza adicional; evidencia agregada sin credenciales ni registros personales en `reset_configuration_20261223.report.json`. No volver a ejecutar los scripts de reset para comprobar el estado.
+- Para guardar manualmente este hito: incluir solo `docs/AVANCE_CITAS_MOTOS_V2.md`; mensaje sugerido `docs: record validated configuration cleanup after migration`.
 
 ## Fallos y pendientes
 
 - El primer acceso de red a TiDB falló por DNS dentro del entorno restringido; la conexión funcionó con ejecución externa autorizada. No se solicitaron ni mostraron credenciales.
 - La solicitud inicial de ejecución externa del respaldo fue rechazada (`rejected by user`); no llegó a ejecutarse. Después, el usuario canceló expresamente los respaldos y autorizó reset y carga sin ellos, que sí se completaron.
-- Pendiente revisión visual real en Flutter y comprobación del flujo HTTP autenticado tras esta nueva carga. La validación de funciones Python no reemplaza esa revisión.
+- Planner validado visualmente por el usuario mediante captura de Surquillo y confirmación expresa. No se infiere que búsqueda, exportación o las demás pantallas se hayan validado nuevamente con esta carga.
 - Pendiente confirmar activación operativa de v2 y continuidad de la pausa legacy; no hay confirmaciones pendientes para el reset, la preservación de horas o la omisión de respaldos: ya fueron dadas y ejecutadas.
 - Git commit y push siguen sin autorización. No retirar Azure antes de validar la operación definitiva.
 
@@ -54,3 +58,5 @@
 - 2026-12-23 18:06: carga de prueba conciliada y horario futuro de Surquillo restaurado y validado.
 - 2026-12-23 18:19–18:23: CSV actualizado diagnosticado; usuario confirmó reset completo, pausa de escrituras, conservación de horas y omisión de respaldos. Reset confirmado a cero a las 18:23:35.
 - 2026-12-23 18:27–18:28: 83 716 citas recargadas y conciliadas íntegramente; 12 tablas preservadas, planner y bloqueos por sobrecupo comprobados. Sin commit, push o despliegue.
+- 2026-12-23 19:21–19:23: lectura actual confirmó 83 716 citas, cero citas v2 nuevas, cero auditorías y reservas; una campaña, dos usuarios inactivos y un superadministrador activo, nueve versiones de horarios y cero cierres. El usuario validó el planner y autorizó la limpieza adicional descrita. Preparado script local `backend/legacy_import/reporte/reset_configuration_20261223.py`; todavía no ejecutado en este hito.
+- 2026-12-23 19:24–19:25: campaña y dos usuarios inactivos eliminados; horarios reiniciados a una configuración acordada por sede. Preservados íntegramente el superadministrador y las once tablas restantes; planner y formulario comprobados después. Sin commit, push o despliegue.

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import '../citas_theme.dart';
 
 import '../api/citas_api.dart';
 import 'appointment_edit_dialog.dart';
@@ -13,10 +14,12 @@ class PlannerScreen extends StatefulWidget {
       {required this.api,
       required this.user,
       required this.onLogout,
+      this.onConfigureLunch,
       super.key});
   final CitasApi api;
   final ApiUser user;
   final Future<void> Function() onLogout;
+  final ValueChanged<int>? onConfigureLunch;
 
   @override
   State<PlannerScreen> createState() => _PlannerScreenState();
@@ -39,15 +42,14 @@ class _PlannerScreenState extends State<PlannerScreen> {
         _ => const Color(0xFFB3261E),
       };
 
-  Color get _branchOnColor =>
-      _branch?.code.toUpperCase() == 'SM_MML' ? Colors.black87 : Colors.white;
-
   List<BranchOption> _branches = [];
   BranchOption? _branch;
   PlannerData? _data;
   bool _loading = true, _busy = false, _dialogOpen = false;
   String? _error;
   int _request = 0;
+  final _lunchWarnings = ValueNotifier<List<String>>(const []);
+  Timer? _lunchTimer;
   final _headX = ScrollController(), _bodyX = ScrollController();
   final _timesY = ScrollController(), _bodyY = ScrollController();
   bool _syncing = false;
@@ -113,6 +115,8 @@ class _PlannerScreenState extends State<PlannerScreen> {
 
   @override
   void dispose() {
+    _lunchTimer?.cancel();
+    _lunchWarnings.dispose();
     _stopDragScroll();
     for (final c in [_headX, _bodyX, _timesY, _bodyY]) {
       c.dispose();
@@ -143,7 +147,23 @@ class _PlannerScreenState extends State<PlannerScreen> {
     }
   }
 
+  void _dismissLunchWarning() {
+    _lunchTimer?.cancel();
+    _lunchWarnings.value = const [];
+  }
+
+  void _showLunchWarning(List<String> warnings) {
+    _dismissLunchWarning();
+    if (warnings.isEmpty ||
+        !const {'superadmin', 'supervisor'}.contains(widget.user.role)) {
+      return;
+    }
+    _lunchWarnings.value = warnings;
+    _lunchTimer = Timer(const Duration(seconds: 30), _dismissLunchWarning);
+  }
+
   Future<void> _refresh() async {
+    _dismissLunchWarning();
     final branch = _branch;
     if (branch == null) {
       setState(() {
@@ -159,7 +179,10 @@ class _PlannerScreenState extends State<PlannerScreen> {
     });
     try {
       final result = await widget.api.getPlanner(branch.id);
-      if (mounted && request == _request) setState(() => _data = result);
+      if (mounted && request == _request) {
+        setState(() => _data = result);
+        _showLunchWarning(result.lunchWarnings);
+      }
     } catch (e) {
       if (mounted && request == _request) setState(() => _error = e.toString());
     } finally {
@@ -174,7 +197,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
   }
 
   Future<void> _book({DateTime? date, String? time}) async {
-    if (_busy || _dialogOpen || _loading || _branch == null) return;
+    if (_busy || _dialogOpen || _loading || _branch == null || _data == null) return;
     _dialogOpen = true;
     try {
       final id = await Navigator.of(context).push<int>(MaterialPageRoute(
@@ -367,18 +390,18 @@ class _PlannerScreenState extends State<PlannerScreen> {
   @override
   Widget build(BuildContext context) {
     final accent = _branchColor;
-    return Theme(
-      data: Theme.of(context).copyWith(
-        colorScheme: Theme.of(context).colorScheme.copyWith(
-          primary: accent,
-          onPrimary: _branchOnColor,
-        ),
-      ),
-      child: Scaffold(
+    final motion = !MediaQuery.disableAnimationsOf(context);
+    return Scaffold(
         appBar: AppBar(
-          backgroundColor: accent,
-          foregroundColor: _branchOnColor,
-          title: Text('Planner · ${_branch?.name ?? 'Citas Motos'}'),
+          title: Row(children: [
+            AnimatedContainer(
+              duration: motion ? const Duration(milliseconds: 220) : Duration.zero,
+              width: 5, height: 24,
+              decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(3)),
+            ),
+            const SizedBox(width: 12),
+            Expanded(child: SectionTitle('Planner · ${_branch?.name ?? 'Citas Motos'}')),
+          ]),
           actions: [
             Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -389,9 +412,9 @@ class _PlannerScreenState extends State<PlannerScreen> {
                 icon: const Icon(Icons.logout)),
           ],
         ),
-        body: Column(children: [
-          Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+        body: Stack(children: [Column(children: [
+          Align(alignment: Alignment.centerLeft, child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
               child: Wrap(
                 spacing: 14,
                 runSpacing: 8,
@@ -402,16 +425,8 @@ class _PlannerScreenState extends State<PlannerScreen> {
                       child: DropdownButtonFormField<BranchOption>(
                         key: ValueKey(_branch?.id),
                         initialValue: _branch,
-                        decoration: InputDecoration(
-                            labelText: 'Sede',
-                            isDense: true,
-                            filled: true,
-                            fillColor: Color.alphaBlend(
-                                accent.withValues(alpha: 0.12), Colors.white),
-                            enabledBorder: OutlineInputBorder(
-                                borderSide: BorderSide(color: accent, width: 2)),
-                            focusedBorder: OutlineInputBorder(
-                                borderSide: BorderSide(color: accent, width: 2))),
+                        isExpanded: true,
+                        decoration: const InputDecoration(labelText: 'Sede', isDense: true),
                         items: [
                           for (final b in _branches)
                             DropdownMenuItem(value: b, child: Text(b.name))
@@ -427,7 +442,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
                               },
                       )),
                   FilledButton.icon(
-                      onPressed: _loading || _busy ? null : () => _book(),
+                      onPressed: _loading || _busy || _data == null ? null : () => _book(),
                       icon: const Icon(Icons.add),
                       label: const Text('Nueva cita')),
                   OutlinedButton.icon(
@@ -440,10 +455,10 @@ class _PlannerScreenState extends State<PlannerScreen> {
                       label: const Text('Actualizar')),
                   _trash(),
                   const Text(
-                      'Verde: cita · Ámbar: reserva temporal · Blanco: libre',
+                      'Verde: cita · Ámbar: reserva temporal · Blanco: libre · Borde violeta: almuerzo',
                       style: TextStyle(fontSize: 12)),
                 ],
-              )),
+              ))),
           const Padding(
               padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
               child: Align(
@@ -452,38 +467,102 @@ class _PlannerScreenState extends State<PlannerScreen> {
                     'Doble clic: agendar o abrir cita. Arrastra una placa a un espacio libre o al tacho.',
                     style: TextStyle(fontSize: 12),
                   ))),
-          if (_loading || _busy) const LinearProgressIndicator(minHeight: 2),
+          SizedBox(
+            height: 2,
+            child: (_loading && _data != null) || _busy
+                ? const LinearProgressIndicator(
+                    semanticsLabel: 'Actualizando planner', minHeight: 2)
+                : null,
+          ),
           if (_error != null)
             MaterialBanner(
-              content: Text(_error!),
+              content: Text(_branches.isEmpty && _error == 'No hay sedes activas.'
+                  ? _error!
+                  : 'No se pudo cargar el planner. Revisa la conexión e inténtalo de nuevo.'),
               actions: [
                 TextButton(
-                    onPressed: _initialize, child: const Text('Reintentar'))
+                  onPressed: _branch == null ? _initialize : _refresh,
+                  child: const Text('Reintentar'),
+                ),
               ],
             ),
-          Expanded(
-              child: _data == null
-                  ? Center(
-                      child: Text(_loading
-                          ? 'Cargando planner.'
-                          : 'No se pudo cargar el planner.'))
-                  : AbsorbPointer(
-                      absorbing: _loading || _busy, child: _grid())),
+          Expanded(child: switch ((_loading, _data)) {
+            (true, null) => const _PlannerSkeleton(),
+            (_, null) => const SizedBox.expand(),
+            _ => TweenAnimationBuilder<double>(
+              key: ValueKey(_branch?.id),
+              tween: Tween(begin: motion ? 0 : 1, end: 1),
+              duration: motion ? const Duration(milliseconds: 210) : Duration.zero,
+              curve: Curves.easeOut,
+              child: AbsorbPointer(absorbing: _loading || _busy, child: _grid()),
+              builder: (context, opacity, child) => Opacity(opacity: opacity, child: child),
+            ),
+          }),
         ]),
-      ),
+          Positioned(left: 12, bottom: 16, right: 12, child: Align(
+            alignment: Alignment.bottomLeft,
+            child: _lunchToast(),
+          )),
+        ]),
     );
   }
 
+  Widget _lunchToast() => ValueListenableBuilder<List<String>>(
+    valueListenable: _lunchWarnings,
+    builder: (context, warnings, _) {
+      if (warnings.isEmpty) return const SizedBox.shrink();
+      final branchId = _branch?.id;
+      return Semantics(
+        liveRegion: true,
+        container: true,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 450),
+          child: Card(
+            elevation: 4,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 8, 8),
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  const Icon(Icons.lunch_dining_outlined, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text('Almuerzo · ${_branch?.name ?? ''}',
+                    style: Theme.of(context).textTheme.titleMedium)),
+                  IconButton(tooltip: 'Cerrar aviso de almuerzo',
+                    onPressed: _dismissLunchWarning, icon: const Icon(Icons.close)),
+                ]),
+                for (final issue in warnings) Text(issue),
+                if (branchId != null && widget.onConfigureLunch != null)
+                  TextButton(
+                    onPressed: () {
+                      _dismissLunchWarning();
+                      widget.onConfigureLunch!(branchId);
+                    },
+                    child: const Text('Configurar almuerzo'),
+                  ),
+              ]),
+            ),
+          ),
+        ),
+      );
+    },
+  );
+
+  bool _canDrop(PlannerAppointment appointment) =>
+      !_loading && !_busy && !_dialogOpen && _data != null &&
+      appointment.branchId == _branch?.id;
+
   Widget _trash() => DragTarget<PlannerAppointment>(
-        onWillAcceptWithDetails: (_) => !_busy && !_dialogOpen && !_loading,
-        onAcceptWithDetails: (details) => _cancel(details.data),
+        onWillAcceptWithDetails: (details) => _canDrop(details.data),
+        onAcceptWithDetails: (details) {
+          if (_canDrop(details.data)) _cancel(details.data);
+        },
         builder: (context, candidates, rejected) => Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
             border: Border.all(
                 color: candidates.isEmpty ? Colors.grey.shade400 : Colors.red),
             color: candidates.isEmpty ? Colors.white : Colors.red.shade100,
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(uiControlRadius),
           ),
           child: const Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(Icons.delete_outline, color: Colors.red),
@@ -500,6 +579,9 @@ class _PlannerScreenState extends State<PlannerScreen> {
         for (final s in d.slots) s.time
     }.toList()
       ..sort();
+    if (days.isEmpty) {
+      return const Center(child: Text('No hay días para mostrar.'));
+    }
     if (times.isEmpty) {
       return SingleChildScrollView(
           padding: const EdgeInsets.all(24),
@@ -633,87 +715,106 @@ class _PlannerScreenState extends State<PlannerScreen> {
             message: day.reason ?? 'Fuera de horario',
             child: const SizedBox.expand()),
       );
+    String? lunchAt(int space) {
+      final period = slot.lunchPeriods[space];
+      if (period == null || space > slot.capacity) return null;
+      return 'Almuerzo · Espacio $space · ${period.start}–${period.end}';
+    }
     final cells = <Widget>[
-      for (final a in slot.appointments) _appointmentCell(a),
+      for (var index = 0; index < slot.appointments.length; index++)
+        _appointmentCell(slot.appointments[index], lunchAt(index + 1)),
     ];
     // Off-grid bookings consume capacity in their containing interval.
     final unavailable =
         math.max(0, slot.capacity - slot.appointments.length - slot.free);
     for (var i = 0; i < unavailable; i++) {
-      cells.add(_tile(i < slot.held ? 'Reserva' : 'Ocupado',
-          i < slot.held ? Colors.amber.shade100 : Colors.grey.shade300));
+      final lunch = lunchAt(cells.length + 1);
+      final tile = _tile(i < slot.held ? 'Reserva' : 'Ocupado',
+        i < slot.held ? Colors.amber.shade100 : Colors.grey.shade300, lunch: lunch);
+      cells.add(lunch == null ? tile : Tooltip(message: lunch, child: tile));
     }
     for (var i = 0; i < slot.free; i++) {
-      cells.add(_freeCell(day, slot));
+      cells.add(_freeCell(day, slot, lunchAt(cells.length + 1)));
     }
     if (cells.isEmpty) cells.add(_tile('-', Colors.grey.shade200));
     return Row(children: [for (final c in cells) Expanded(child: c)]);
   }
 
-  Widget _tile(String label, Color color) => Container(
+  Widget _tile(String label, Color color, {String? lunch}) => Container(
         alignment: Alignment.center,
         margin: const EdgeInsets.all(2),
         decoration: BoxDecoration(
             color: color,
-            border: Border.all(color: Colors.grey.shade300),
-            borderRadius: BorderRadius.circular(4)),
+            gradient: lunch == null ? null : LinearGradient(
+              colors: [Color.alphaBlend(const Color(0x308267A6), color), color],
+              stops: const [0, 0.45],
+            ),
+            border: Border.all(color: uiBorder),
+            borderRadius: BorderRadius.circular(uiCellRadius)),
+        foregroundDecoration: lunch == null ? null : const BoxDecoration(
+          border: Border.fromBorderSide(BorderSide(color: Color(0xFF8267A6), width: 2)),
+          borderRadius: BorderRadius.all(Radius.circular(uiCellRadius)),
+        ),
         child: Text(label,
             overflow: TextOverflow.ellipsis,
             maxLines: 1,
             style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
       );
 
-  Widget _appointmentCell(PlannerAppointment appointment) {
+  Widget _appointmentCell(PlannerAppointment appointment, String? lunch) {
     final tile = Tooltip(
-      message: appointment.summary,
+      message: lunch == null ? appointment.summary : '$lunch\n${appointment.summary}',
       waitDuration: const Duration(milliseconds: 400),
       child: MouseRegion(
         cursor: SystemMouseCursors.grab,
         child: GestureDetector(
           onDoubleTap: () => _details(appointment),
-          child: _tile(appointment.plate, const Color(0xFFC8E6C9)),
+          child: _tile(appointment.plate, const Color(0xFFDCEFE2), lunch: lunch),
         ),
       ),
     );
     return Draggable<PlannerAppointment>(
       data: appointment,
-      maxSimultaneousDrags: _busy || _dialogOpen ? 0 : 1,
+      maxSimultaneousDrags: _canDrop(appointment) ? 1 : 0,
       onDragStarted: _startDragScroll,
       onDragUpdate: (details) => _dragPosition = details.globalPosition,
       onDragEnd: (_) => _stopDragScroll(),
       feedback: Material(
           elevation: 6,
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(uiCellRadius),
           child: SizedBox(
               width: 100,
               height: 40,
-              child: _tile(appointment.plate, Colors.green.shade100))),
+              child: _tile(appointment.plate, const Color(0xFFDCEFE2)))),
       childWhenDragging: Opacity(opacity: 0.35, child: tile),
       child: tile,
     );
   }
 
-  Widget _freeCell(PlannerDay day, PlannerSlot slot) {
+  Widget _freeCell(PlannerDay day, PlannerSlot slot, String? lunch) {
     if (!slot.bookable)
       return Tooltip(
-          message: 'Horario pasado.', child: _tile('-', Colors.grey.shade100));
+          message: lunch == null ? 'Horario pasado.' : '$lunch\nHorario pasado.',
+          child: _tile('-', Colors.grey.shade100, lunch: lunch));
     return DragTarget<PlannerAppointment>(
       onWillAcceptWithDetails: (details) =>
-          !_busy &&
-          !_dialogOpen &&
+          _canDrop(details.data) &&
           !(details.data.date == plannerDate(day.date) &&
               details.data.time == slot.time),
-      onAcceptWithDetails: (details) =>
-          _move(details.data, _branch!, day.date, slot.time),
+      onAcceptWithDetails: (details) {
+        if (_canDrop(details.data)) {
+          _move(details.data, _branch!, day.date, slot.time);
+        }
+      },
       builder: (context, candidates, rejected) => Tooltip(
         message:
-            'Doble clic para agendar · ${plannerDate(day.date)} ${slot.time}',
+            '${lunch == null ? '' : '$lunch\n'}Doble clic para agendar · ${plannerDate(day.date)} ${slot.time}',
         child: MouseRegion(
           cursor: SystemMouseCursors.click,
           child: GestureDetector(
             onDoubleTap: () => _book(date: day.date, time: slot.time),
             child: _tile(candidates.isEmpty ? '+' : 'Mover aquí',
-                candidates.isEmpty ? Colors.white : Colors.blue.shade100),
+                candidates.isEmpty ? Colors.white : Colors.blue.shade100, lunch: lunch),
           ),
         ),
       ),
@@ -850,3 +951,88 @@ class _DestinationDialogState extends State<_DestinationDialog> {
       );
 }
 
+
+
+class _PlannerSkeleton extends StatefulWidget {
+  const _PlannerSkeleton();
+  @override
+  State<_PlannerSkeleton> createState() => _PlannerSkeletonState();
+}
+
+class _PlannerSkeletonState extends State<_PlannerSkeleton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _sweep = AnimationController(
+    vsync: this, duration: const Duration(milliseconds: 1600),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _sweep.stop();
+    } else if (!_sweep.isAnimating) {
+      _sweep.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _sweep.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Widget bar({double? width, required double height}) => Container(
+      width: width, height: height,
+      margin: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        color: const Color(0xFFE4E9EF),
+        borderRadius: BorderRadius.circular(uiCellRadius),
+      ),
+    );
+    final placeholders = Padding(
+      padding: const EdgeInsets.all(12),
+      child: LayoutBuilder(builder: (context, box) {
+        final columns = math.max(1, ((box.maxWidth - 64) / 184).ceil());
+        final rows = math.max(0, ((box.maxHeight - 74) / 44).floor());
+        return ClipRect(child: OverflowBox(
+          alignment: Alignment.topLeft,
+          minWidth: 64.0 + columns * 184,
+          maxWidth: 64.0 + columns * 184,
+          child: Column(children: [
+            Row(children: [
+              SizedBox(width: 64, child: Center(child: bar(width: 27, height: 10))),
+              for (var i = 0; i < columns; i++) SizedBox(width: 184, child: bar(height: 68)),
+            ]),
+            for (var row = 0; row < rows; row++)
+              Row(children: [
+                SizedBox(width: 64, child: Center(child: bar(width: 27, height: 10))),
+                for (var cell = 0; cell < columns * 2; cell++)
+                  SizedBox(width: 92, child: bar(height: 40)),
+              ]),
+          ]),
+        ));
+      }),
+    );
+    return Semantics(
+      label: 'Cargando planner…', liveRegion: true,
+      child: ExcludeSemantics(child: IgnorePointer(
+        child: MediaQuery.disableAnimationsOf(context) ? placeholders : AnimatedBuilder(
+          animation: _sweep, child: RepaintBoundary(child: placeholders),
+          builder: (context, child) => ShaderMask(
+            blendMode: BlendMode.srcATop,
+            shaderCallback: (bounds) {
+              final x = -2 + 4 * _sweep.value;
+              return LinearGradient(
+                begin: Alignment(x - 1, 0), end: Alignment(x + 1, 0),
+                colors: const [Colors.transparent, Color(0x55FFFFFF), Colors.transparent],
+              ).createShader(bounds);
+            },
+            child: child,
+          ),
+        ),
+      )),
+    );
+  }
+}

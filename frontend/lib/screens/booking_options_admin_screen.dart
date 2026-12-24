@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../citas_theme.dart';
 
 import '../api/citas_api.dart';
 
@@ -91,7 +92,7 @@ class _BookingOptionsAdminScreenState extends State<BookingOptionsAdminScreen> {
   Widget build(BuildContext context) {
     final options = _options;
     return Scaffold(
-      appBar: AppBar(title: const Text('Origen y campañas')),
+      appBar: AppBar(title: const SectionTitle('Origen y campañas')),
       body: options == null
           ? Center(child: _error == null
               ? const CircularProgressIndicator()

@@ -57,7 +57,6 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Scaffold(
-      backgroundColor: const Color(0xFFFFF8F7),
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),

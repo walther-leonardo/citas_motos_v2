@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../citas_theme.dart';
 
 import '../api/citas_api.dart';
 
@@ -125,9 +126,9 @@ class _CatalogAdminScreenState extends State<CatalogAdminScreen> {
 
   @override
   Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.all(20),
+    padding: const EdgeInsets.all(uiPagePadding),
     children: [
-      Text('Catálogo de servicios', style: Theme.of(context).textTheme.headlineMedium),
+      SectionTitle('Catálogo de servicios', style: Theme.of(context).textTheme.headlineMedium),
       const SizedBox(height: 8),
       const Text('Administra los tres niveles del catálogo. Las citas existentes conservan el texto guardado al agendar.'),
       const SizedBox(height: 16),

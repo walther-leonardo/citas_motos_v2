@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'api/citas_api.dart';
+import 'citas_theme.dart';
 import 'screens/auth_screens.dart';
 import 'screens/planner_screen.dart';
 import 'screens/schedule_admin_screen.dart';
@@ -26,6 +27,8 @@ class _CitasMotosAppState extends State<CitasMotosApp> {
   ApiUser? _user;
   bool _starting = true;
   int _page = 0;
+  int? _lunchBranchId;
+  bool? _sidebarExpanded;
 
   @override
   void initState() {
@@ -64,42 +67,10 @@ class _CitasMotosAppState extends State<CitasMotosApp> {
 
   @override
   Widget build(BuildContext context) {
-    const brandRed = Color(0xFFD32F2F);
-    final colorScheme = ColorScheme.fromSeed(
-      seedColor: brandRed,
-      surface: Colors.white,
-      brightness: Brightness.light,
-    ).copyWith(
-      primary: brandRed,
-      onPrimary: Colors.white,
-      secondary: const Color(0xFF4285F4),
-    );
-
     return MaterialApp(
       title: 'Citas Motos',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: colorScheme,
-        scaffoldBackgroundColor: const Color(0xFFF7F9FB),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: Colors.white,
-          surfaceTintColor: Colors.transparent,
-        ),
-        inputDecorationTheme: InputDecorationTheme(
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-          filled: true,
-          fillColor: Colors.white,
-        ),
-        cardTheme: CardThemeData(
-          color: Colors.white,
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-            side: const BorderSide(color: Color(0xFFE5E7EB)),
-          ),
-        ),
-      ),
+      theme: citasTheme(),
       home: _buildHome(),
     );
   }
@@ -127,60 +98,91 @@ class _CitasMotosAppState extends State<CitasMotosApp> {
         (user.role == 'superadmin' ? 1 : 0) + (canExport ? 1 : 0);
     final selected = _page <= maxIndex ? _page : 0;
     final pages = <Widget>[
-      PlannerScreen(api: _api, user: user, onLogout: _logout),
-      if (admin) ScheduleAdminScreen(api: _api),
+      PlannerScreen(api: _api, user: user, onLogout: _logout,
+        onConfigureLunch: admin ? (branchId) => setState(() {
+          _lunchBranchId = branchId;
+          _page = 1;
+        }) : null),
+      if (admin) ScheduleAdminScreen(api: _api, lunchBranchId: _lunchBranchId),
       if (admin) CatalogAdminScreen(api: _api),
       if (admin) BookingOptionsAdminScreen(api: _api),
       if (user.role == 'superadmin') UserAdminScreen(api: _api, currentUser: user),
       if (canExport) ExportScreen(api: _api),
     ];
     return LayoutBuilder(builder: (context, constraints) {
-      final wide = constraints.maxWidth >= 1000;
-      final navigation = NavigationRail(
-        extended: wide,
-        selectedIndex: selected,
-        labelType: wide ? NavigationRailLabelType.none : NavigationRailLabelType.all,
-        backgroundColor: Colors.white,
-        onDestinationSelected: (index) => setState(() => _page = index),
-        destinations: [
-          const NavigationRailDestination(
-            icon: Icon(Icons.calendar_view_week_outlined),
-            selectedIcon: Icon(Icons.calendar_view_week),
-            label: Text('Planner'),
-          ),
-          if (admin) const NavigationRailDestination(
-            icon: Icon(Icons.tune_outlined),
-            selectedIcon: Icon(Icons.tune),
-            label: Text('Horarios'),
-          ),
-          if (admin) const NavigationRailDestination(
-            icon: Icon(Icons.category_outlined),
-            selectedIcon: Icon(Icons.category),
-            label: Text('Servicios'),
-          ),
-          if (admin) const NavigationRailDestination(
-            icon: Icon(Icons.campaign_outlined),
-            selectedIcon: Icon(Icons.campaign),
-            label: Text('Campañas'),
-          ),
-          if (user.role == 'superadmin') const NavigationRailDestination(
-            icon: Icon(Icons.people_outline),
-            selectedIcon: Icon(Icons.people),
-            label: Text('Usuarios'),
-          ),
-          if (canExport) const NavigationRailDestination(
-            icon: Icon(Icons.file_download_outlined),
-            selectedIcon: Icon(Icons.file_download),
-            label: Text('Exportar'),
-          ),
-        ],
-      );
+      final expanded = _sidebarExpanded ?? constraints.maxWidth >= 1000;
+      final motion = !MediaQuery.disableAnimationsOf(context);
+      final destinations = <(IconData, String)>[
+        (Icons.calendar_view_week_outlined, 'Planner'),
+        if (admin) (Icons.tune_outlined, 'Horarios'),
+        if (admin) (Icons.category_outlined, 'Servicios'),
+        if (admin) (Icons.campaign_outlined, 'Campañas'),
+        if (user.role == 'superadmin') (Icons.people_outline, 'Usuarios'),
+        if (canExport) (Icons.file_download_outlined, 'Exportar'),
+      ];
+      final toggleLabel = expanded ? 'Contraer menú' : 'Expandir menú';
       return Scaffold(body: Row(children: [
-        navigation,
+        AnimatedContainer(
+          width: expanded ? 208 : 68,
+          duration: motion ? const Duration(milliseconds: 200) : Duration.zero,
+          curve: Curves.easeOutCubic,
+          color: Colors.white,
+          child: LayoutBuilder(builder: (context, sidebar) {
+            final showLabels = expanded && sidebar.maxWidth >= 196;
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(10, 12, 10, 12),
+              children: [
+                _navButton(
+                  icon: expanded ? Icons.menu_open : Icons.menu,
+                  label: toggleLabel, showLabel: showLabels,
+                  onTap: () => setState(() => _sidebarExpanded = !expanded),
+                ),
+                const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Divider(height: 1)),
+                for (var index = 0; index < destinations.length; index++)
+                  _navButton(
+                    icon: destinations[index].$1, label: destinations[index].$2,
+                    showLabel: showLabels, selected: index == selected,
+                    onTap: () => setState(() { _page = index; _lunchBranchId = null; }),
+                  ),
+              ],
+            );
+          }),
+        ),
         const VerticalDivider(width: 1),
-        Expanded(child: pages[selected]),
+        Expanded(child: KeyedSubtree(key: ValueKey(selected), child: pages[selected])),
       ]));
     });
   }
-}
 
+  Widget _navButton({
+    required IconData icon, required String label, required bool showLabel,
+    required VoidCallback onTap, bool selected = false,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Semantics(
+        selected: selected, label: label, button: true,
+        child: Tooltip(
+          message: showLabel ? '' : label,
+          excludeFromSemantics: true,
+          child: TextButton(
+            onPressed: onTap,
+            style: TextButton.styleFrom(
+              foregroundColor: selected ? const Color(0xFF244775) : uiInk,
+              backgroundColor: selected ? const Color(0xFFE8EFF8) : Colors.transparent,
+              minimumSize: const Size(44, 44),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+            ),
+            child: ExcludeSemantics(child: Row(children: [
+              Icon(icon, size: 20),
+              if (showLabel) ...[
+                const SizedBox(width: 12),
+                Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis)),
+              ],
+            ])),
+          ),
+        ),
+      ),
+    );
+  }
+}

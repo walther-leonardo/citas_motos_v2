@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../citas_theme.dart';
 
 import '../api/citas_api.dart';
 
@@ -130,11 +131,11 @@ class _UserAdminScreenState extends State<UserAdminScreen> {
 
   @override
   Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.all(20),
+    padding: const EdgeInsets.all(uiPagePadding),
     children: [
       Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center,
         spacing: 12, children: [
-          Text('Usuarios y permisos', style: Theme.of(context).textTheme.headlineMedium),
+          SectionTitle('Usuarios y permisos', style: Theme.of(context).textTheme.headlineMedium),
           FilledButton.icon(onPressed: _loading || _busy ? null : _create,
               icon: const Icon(Icons.person_add_alt_1), label: const Text('Crear usuario')),
         ]),

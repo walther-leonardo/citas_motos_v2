@@ -699,6 +699,16 @@ class CatalogEntry {
   final bool isActive;
 }
 
+typedef LunchPeriod = ({String start, String end});
+
+Map<int, LunchPeriod> lunchPeriodsFromJson(Object? value) => {
+  for (final item in (value as List? ?? const []).cast<Map<String, dynamic>>())
+    (item['space'] as num).toInt(): (
+      start: (item['start'] as String).substring(0, 5),
+      end: (item['end'] as String).substring(0, 5),
+    ),
+};
+
 class PlannerSlot {
   PlannerSlot.fromJson(Map<String, dynamic> json)
       : time = (json['start_time'] as String).substring(0, 5),
@@ -706,6 +716,7 @@ class PlannerSlot {
         held = (json['held'] as num).toInt(),
         free = (json['available_spaces'] as num).toInt(),
         bookable = json['bookable'] as bool,
+        lunchPeriods = lunchPeriodsFromJson(json['lunch_periods']),
         appointments = (json['appointments'] as List)
             .map((a) => PlannerAppointment(a as Map<String, dynamic>))
             .toList();
@@ -713,6 +724,7 @@ class PlannerSlot {
   final int capacity, held, free;
   final bool bookable;
   final List<PlannerAppointment> appointments;
+  final Map<int, LunchPeriod> lunchPeriods;
 }
 
 class PlannerDay {
@@ -731,9 +743,11 @@ class PlannerDay {
 
 class PlannerData {
   PlannerData.fromJson(Map<String, dynamic> json)
-      : days = (json['days'] as List)
+      : lunchWarnings = (json['lunch_warnings'] as List? ?? const []).cast<String>(),
+        days = (json['days'] as List)
             .map((d) => PlannerDay.fromJson(d as Map<String, dynamic>))
             .toList();
   final List<PlannerDay> days;
+  final List<String> lunchWarnings;
 }
 

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../citas_theme.dart';
 
 import '../api/citas_api.dart';
 
@@ -78,9 +79,9 @@ class _ExportScreenState extends State<ExportScreen> {
 
   @override
   Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.all(20),
+    padding: const EdgeInsets.all(uiPagePadding),
     children: [
-      Text('Exportar citas', style: Theme.of(context).textTheme.headlineMedium),
+      SectionTitle('Exportar citas', style: Theme.of(context).textTheme.headlineMedium),
       const SizedBox(height: 8),
       const Text('Las fechas de creación y de cita se filtran por separado. Sin filtros se exporta todo el historial, incluidas las canceladas y reprogramadas.'),
       const SizedBox(height: 20),

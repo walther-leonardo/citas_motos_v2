@@ -224,3 +224,7 @@ __marimo__/
 
 # Exportaciones legacy con datos personales y reportes locales
 /backend/legacy_import/
+
+# El codigo Flutter no es el directorio lib de paquetes Python.
+!/frontend/lib/
+!/frontend/lib/**

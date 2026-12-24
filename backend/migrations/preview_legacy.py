@@ -22,13 +22,13 @@ BRANCHES = {
     "surquillo": "SUR",
 }
 LENGTHS = {
-    "Placa": 24, "Nombre": 180, "Documento": 24, "Telefono": 40,
+    "Placa": 64, "Nombre": 255, "Documento": 24, "Telefono": 40,
     "Correo": 254, "Modelo": 120, "Nveh": 255,
     "TipoProblema": 120, "SuptipoProblema": 160,
     "TipoLlamada": 180, "Usuario": 100, "Sede": 100,
 }
 DATE_FORMATS = ("%Y-%m-%d", "%d-%m-%Y", "%d/%m/%Y")
-EMPTY_MARKERS = {"", ".", "..", "-", "null", "n/a", "s/d"}
+EMPTY_MARKERS = {"", "vacio", ".", "..", "-", "null", "n/a", "s/d"}
 
 
 def clean(value: str | None) -> str:

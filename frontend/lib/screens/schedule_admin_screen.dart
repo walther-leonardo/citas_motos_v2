@@ -14,9 +14,9 @@ class _ScheduleAdminScreenState extends State<ScheduleAdminScreen> {
   List<Map<String, dynamic>> _versions = [], _closures = [];
   DateTime _validFrom = limaToday();
   DateTime _closureDate = limaToday();
-  final _weekOpen = TextEditingController(text: '08:00');
+  final _weekOpen = TextEditingController(text: '07:00');
   final _weekClose = TextEditingController(text: '18:00');
-  final _satOpen = TextEditingController(text: '08:00');
+  final _satOpen = TextEditingController(text: '07:00');
   final _satClose = TextEditingController(text: '13:00');
   final _weekCapacity = TextEditingController(text: '2');
   final _satCapacity = TextEditingController(text: '2');
@@ -52,9 +52,47 @@ class _ScheduleAdminScreenState extends State<ScheduleAdminScreen> {
       final versions = await widget.api.getSchedules(branch.id);
       final closures = await widget.api.getClosures(branch.id);
       if (!mounted || _branch?.id != branch.id) return;
-      setState(() { _versions = versions; _closures = closures; });
+      setState(() {
+        _versions = versions;
+        _closures = closures;
+        _prefillSchedule();
+      });
     } catch (e) { if (mounted) setState(() => _error = e.toString()); }
     finally { if (mounted) setState(() => _busy = false); }
+  }
+
+  void _prefillSchedule() {
+    _weekOpen.text = '07:00';
+    _weekClose.text = '18:00';
+    _satOpen.text = '07:00';
+    _satClose.text = '13:00';
+    _weekCapacity.text = _satCapacity.text = '2';
+    _weekInterval = _satInterval = 20;
+    _saturdayOpen = true;
+    final date = plannerDate(_validFrom);
+    final eligible = _versions.where((version) =>
+      version['valid_from'].toString().compareTo(date) <= 0 &&
+      (version['valid_to'] == null ||
+        version['valid_to'].toString().compareTo(date) >= 0)).toList()
+      ..sort((a, b) => b['valid_from'].toString().compareTo(a['valid_from'].toString()));
+    if (eligible.isEmpty) return;
+    final days = (eligible.first['days'] as List).cast<Map<String, dynamic>>();
+    for (final day in days) {
+      if (day['weekday'] == 1) {
+        _weekOpen.text = day['opens_at'].toString().substring(0, 5);
+        _weekClose.text = day['closes_at'].toString().substring(0, 5);
+        _weekInterval = (day['interval_minutes'] as num).toInt();
+        _weekCapacity.text = day['capacity_per_interval'].toString();
+      } else if (day['weekday'] == 6) {
+        _saturdayOpen = day['is_open'] == true;
+        if (_saturdayOpen) {
+          _satOpen.text = day['opens_at'].toString().substring(0, 5);
+          _satClose.text = day['closes_at'].toString().substring(0, 5);
+        }
+        _satInterval = (day['interval_minutes'] as num).toInt();
+        _satCapacity.text = day['capacity_per_interval'].toString();
+      }
+    }
   }
 
   String? _time(String? v) {
@@ -140,6 +178,7 @@ class _ScheduleAdminScreenState extends State<ScheduleAdminScreen> {
       validator: validator, enabled: !_busy, decoration: InputDecoration(labelText: label)));
   Widget _interval(int current, ValueChanged<int?> changed) =>
     SizedBox(width: 160, child: DropdownButtonFormField<int>(
+      isExpanded: true,
       initialValue: current, key: ValueKey('$current-${_branch?.id}'),
       decoration: const InputDecoration(labelText: 'Tramo (min)'),
       items: [for (final n in [15,20,30]) DropdownMenuItem(value: n, child: Text('$n minutos'))],
@@ -168,7 +207,10 @@ class _ScheduleAdminScreenState extends State<ScheduleAdminScreen> {
           onPressed: _busy ? null : () async {
             final chosen = await showDatePicker(context: context, initialDate: _validFrom,
               firstDate: limaToday(), lastDate: limaToday().add(const Duration(days: 365)));
-            if (chosen != null) setState(() => _validFrom = chosen);
+            if (chosen != null) setState(() {
+              _validFrom = chosen;
+              _prefillSchedule();
+            });
           }),
         const SizedBox(height: 18),
         const Text('Lunes a viernes'),

@@ -92,7 +92,11 @@ def prepare(path, delimiter):
         }
         if required - set(reader.fieldnames or []):
             raise ValueError(f"Faltan columnas: {sorted(required - set(reader.fieldnames or []))}")
+        if len(reader.fieldnames) != len(set(reader.fieldnames)):
+            raise ValueError('Hay encabezados CSV duplicados.')
         for number, row in enumerate(reader, start=2):
+            if None in row or any(value is None for value in row.values()):
+                raise ValueError(f'Fila CSV irregular o columnas desplazadas: {number}')
             try:
                 legacy_id = int(clean(row["id_lg"]))
             except (TypeError, ValueError) as exc:
@@ -212,16 +216,20 @@ def main():
     if args.apply and source_hash != args.expected_sha256:
         raise ValueError("El CSV cambió desde la previsualización.")
     rows, counts, branches_count = prepare(args.csv, args.delimiter)
+    if not rows:
+        raise ValueError('CSV vacio; detener antes de importar.')
     report = {"sha256": source_hash, "conteos": counts, "sedes": branches_count,
               "nota": "Previsualización; aún no se escribió en TiDB."}
     if not args.offline:
         from app.database import get_database_settings, get_engine
         settings = get_database_settings()
-        if args.apply and settings.tidb_database != args.database:
+        if args.database and settings.tidb_database != args.database:
             raise ValueError("El nombre de base no coincide con la configuración.")
         from sqlalchemy import text
         engine = get_engine()
         with engine.connect() as connection:
+            if args.database and connection.execute(text('SELECT DATABASE()')).scalar_one() != args.database:
+                raise ValueError('La base realmente seleccionada no coincide con --database.')
             branch_ids, existing, imported = existing_data(connection)
         if set(branches_count) - set(branch_ids):
             raise ValueError("Una sede del CSV no existe en TiDB.")

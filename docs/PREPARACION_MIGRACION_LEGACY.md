@@ -1,5 +1,10 @@
 # Preparación del historial legacy
 
+Guía preliminar de diagnóstico. Para repetir limpieza y carga, seguir
+`CARGA_HISTORIAL_LEGACY.md`, que contiene las decisiones vigentes y los comandos
+reutilizables. Los conteos citados aquí son antecedentes, no valores esperados
+para una exportación nueva.
+
 El catálogo, usuarios y reportes nuevos ya funcionan en v2. Antes de importar el historial de `logcitas`, revisar una exportación completa en local. **Esta etapa solo lee archivos y genera observaciones; no escribe en TiDB.**
 
 ## Horarios operativos confirmados
@@ -28,4 +33,9 @@ python migrations/preview_legacy.py --csv legacy_import/logcitas.csv --out legac
 
 El diagnóstico cuenta filas sin observaciones, IDs duplicados, fechas y horas ilegibles, sedes no reconocidas, datos mínimos ausentes y textos que superan las columnas de TiDB. Reconoce fechas ISO, `d-m-aaaa` y `d/m/aaaa`, pero no adivina formatos ambiguos. El conteo anterior fue **82,994 citas**; puede crecer si el sistema legacy sigue en uso.
 
-**Pendiente antes de escribir en TiDB:** revisar las excepciones reales, decidir cómo conservar filas incompletas y cancelaciones con fecha sin hora, tomar respaldo de la base destino y confirmar un método de importación repetible que no altere las citas v2. La fila huérfana de `calendario` no debe convertirse en una cita inventada.
+**Antes de una nueva ejecución:** revisar excepciones y metadatos no soportados,
+confirmar destino, modalidad y situación operativa según la guía principal. El
+usuario autorizó este ciclo de pruebas y su repetición sin backups del destino;
+conservar CSV/hash y detenerse si existen citas reales exclusivas de v2. La fila
+huérfana de `calendario` no debe convertirse en una cita inventada. Nunca
+convertir ni redondear horas originales, incluidas las futuras.

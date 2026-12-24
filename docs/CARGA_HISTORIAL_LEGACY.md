@@ -1,171 +1,181 @@
-# Carga controlada del historial de logcitas
+# Recarga completa del historial legacy
 
-El CSV completo contiene datos personales y permanece en
-`backend/legacy_import/logcitas.csv` (ignorado por Git).
-La lectura offline del archivo exportado el 6 de diciembre de 2026 dio
-83 178 filas, incluidas 46 con hora desconocida. Se preservan como historial
-con hora NULL; no ocupan cupo en el planner. Las citas nuevas siguen exigiendo
-hora desde el API.
+Guía principal para repetir las etapas de limpieza y carga después de las pruebas. El estado de cada ejecución y la evidencia están en `AVANCE_CITAS_MOTOS_V2.md`. Los conteos, fechas, IDs y hashes anteriores no son parámetros reutilizables.
 
-## Horarios antiguos de 15 minutos
+## Modalidades y límites
 
-El importador conserva la hora real de cada cita (por ejemplo, 08:15).
-No redondea a 08:00 ni a 08:20: así se evita falsificar el registro.
-La configuración de 20 minutos solo determina los tramos disponibles para
-citas nuevas. En el planner, una cita antigua de 08:15 se muestra dentro
-del tramo 08:00–08:20; al abrirla se ve su hora original. Disponibilidad,
-reservas y confirmación cuentan todas las citas del tramo, aunque sus horas
-antiguas no coincidan con el inicio del tramo nuevo.
+**A. Recarga para corte operativo (recomendada):** retirar todas las citas de prueba de v2, importadas y manuales, sus auditorías y reservas temporales. Preservar superadministrador, usuarios operativos aprobados, horarios, cierres, campañas, opciones del formulario, catálogo, sedes, roles e integraciones. Cargar una exportación nueva y completa de PostgreSQL.
 
-El CSV verificado contiene 47 citas futuras (7–12 de diciembre de 2026)
-en San Miguel y Surquillo. Cinco tramos agrupan más de dos citas antiguas:
-quedarán visibles con sobrecupo y sin capacidad para reservar nuevas citas.
-Las citas existentes fuera del horario configurado o en días cerrados se
-conservan y aparecen como no reservables. Revisar estas 47 citas en el
-planner tras la carga, especialmente las del 8 de diciembre, si la sede
-está marcada como cerrada.
+**B. Reinicio amplio:** además de A, retirar o reiniciar únicamente cuentas de prueba, campañas, horarios u opciones que el usuario identifique expresamente. Antes de actuar, listar los IDs/elementos a retirar, los que se conservan y la configuración final, y confirmar esa lista concreta. Mantener siempre el superadministrador original con contraseña/permisos intactos y todos los elementos aprobados. Repetir «limpieza y carga» NO autoriza B por defecto.
 
+Si hay citas reales creadas exclusivamente en v2, **detener la limpieza y resolver su preservación**: el CSV antiguo puede no contenerlas. El ID legacy nulo identifica el origen v2, pero no distingue práctica de operación real. Revisar también ediciones, cancelaciones y reprogramaciones de citas importadas si v2 pudo usarse realmente.
 
-## Preparar el esquema (TiDB de desarrollo)
+**Respaldos:** el usuario autorizó expresamente este ciclo de pruebas y su repetición al terminar las pruebas con teleoperadoras **sin respaldos del destino**. No crearlos, exigirlos ni volver a solicitar confirmación mientras se mantenga ese alcance. Conservar cada CSV y su hash como insumos. Esta autorización no cubre la eliminación de citas reales exclusivas de v2. La decisión posterior sustituye las antiguas instrucciones de respaldo obligatorio.
 
-Antes de reiniciar el backend actualizado, ejecutar una vez
-`backend/migrations/006_legacy_history.sql` en el SQL Editor de TiDB.
-No modifica citas ni horarios actuales: permite hora NULL en históricos,
-amplía nombre/placa, añade ID de origen y un campo para documentos extensos.
-Cada ALTER es independiente: si falla una sentencia, detenerse e inspeccionar
-el esquema; no volver a ejecutar todo el archivo.
+**Horas:** preservar las horas originales de TODAS las citas, incluidas las futuras. No convertir ni redondear. Los tramos de 20 minutos se aplican a nuevas reservas: una cita histórica de 08:15 conserva 08:15 y ocupa el tramo 08:00–08:20. Conservar sobrecupos, citas fuera de horario e históricos sin hora; no inventar datos. No migrar usuarios ni contraseñas legacy ni modificar PostgreSQL.
 
-## Previsualización (sin escrituras)
+## Herramientas
 
-Desde `backend`, con el entorno virtual activo:
+- `003_export_legacy.sql`: SELECT de `public.logcitas` para DBeaver.
+- `preview_legacy.py`: diagnóstico agregado de CSV y excepciones sin datos de contacto.
+- `import_legacy.py`: preflight offline/conectado; solo escribe con `--apply`.
+- `reset_trial_appointments.py`: previsualización por defecto; con confirmaciones explícitas retira SOLO citas, auditorías y reservas, en una transacción. Preserva toda la configuración y verifica el resultado tras COMMIT. No crea backups ni importa.
+- `reconcile_legacy.py`: compara cada una de las 25 columnas importadas, IDs, conteos, sedes y horas contra el mismo CSV, sin escribir en TiDB. Reporta diferencias sin publicar registros.
+- `remove_legacy_trial.py` solo retira una cohorte histórica y conserva citas v2: **no sirve para el reset completo A**.
+- Los scripts locales fechados de `legacy_import/reporte/` contienen decisiones, IDs, hashes y conteos antiguos: NO usarlos como procedimiento reutilizable ni ejecutarlos para verificar resultados.
 
-```powershell
-python migrations/import_legacy.py --csv legacy_import/logcitas.csv --out legacy_import/reporte/preflight_offline.json --offline
-```
+CSV, Excel, reportes y cualquier material privado quedan dentro de `backend/legacy_import/`, ignorado por Git. Scripts reutilizables y pruebas se guardan en rutas versionables y deben incluirse en el commit autorizado del procedimiento. No copiar `.env`, contraseñas, tokens o registros de clientes al chat/documentos/Git.
 
-No requiere TiDB. Después de aplicar 006, consultar también las colisiones
-reales con las citas v2 en TiDB, todavía sin escribir:
+## Secuencia de ejecución futura (no ejecutar durante el cierre actual)
+
+### 1–3. Confirmar alcance, política de respaldo y pausa
+
+1. Releer el avance, revisar Git y archivos, y consultar TiDB en modo lectura. Confirmar el nombre exacto de base, modalidad, qué configuración operativa se conserva y si legacy sigue recibiendo citas o v2 ya tiene actividad real. No deducirlo de una pausa anterior.
+2. Registrar que se aplica la omisión de backups autorizada para este ciclo; no crear respaldo del destino. Si aparecen datos reales exclusivos de v2, detenerse y resolverlos antes de seguir.
+3. Para el corte, pausar escrituras en **ambas** aplicaciones y sus integraciones. Confirmar que no haya operaciones en curso; mantener esa pausa hasta completar carga y validación. La herramienta no detiene APIs ni sustituye esta pausa.
+
+### 4–5. Exportar con DBeaver y conservar la fuente
+
+En PowerShell, desde el proyecto (usar su entorno existente):
 
 ```powershell
-python migrations/import_legacy.py --csv legacy_import/logcitas.csv --out legacy_import/reporte/preflight_tidb.json
+Set-Location 'C:\Users\walth\Documents\FlutterProjects\citas_motos_v2\backend'
+$ErrorActionPreference = 'Stop'
+$pythonExe = (Resolve-Path '..\.venv\Scripts\python.exe').Path
+$dbName = 'citas_motos_v2' # Verificar contra el destino real; no asumirlo.
+$runTag = [TimeZoneInfo]::ConvertTimeBySystemTimeZoneId([datetime]::UtcNow, 'SA Pacific Standard Time').ToString('yyyyMMdd_HHmmss')
+$runDir = Join-Path 'legacy_import' $runTag
+New-Item -ItemType Directory -Path $runDir | Out-Null
+$csvPath = Join-Path $runDir 'logcitas.csv'
+Join-Path (Get-Location).Path $csvPath
 ```
 
-Compartir solo `preflight_tidb.json`; informa cuántas filas están pendientes,
-cuántos IDs legacy coinciden con IDs v2 y el SHA-256 del CSV. Este archivo no
-contiene datos de clientes. No compartir `logcitas.csv`.
+En DBeaver, conexión PostgreSQL legacy de Azure:
 
-## Simulación de la primera carga y reemplazo posterior
-
-Esta primera carga se hace únicamente en la base **de desarrollo**. Conservar
-el CSV original y su SHA-256. Revisar en el planner, búsqueda y exportación:
-las horas de 15 minutos no se redondean. No editar, cancelar ni reprogramar
-citas importadas durante esta simulación: los cambios generan auditoría o
-referencias que impiden su retirada automática. Sí se pueden probar esas
-acciones con las citas v2 creadas para pruebas.
-
-El siguiente comando sirve **solo para diagnosticar o retirar el CSV legacy**
-si se quisiera conservar las citas v2. Para el corte operativo acordado,
-se retirarán también las citas v2 de práctica y sus auditorías; no añadir
-`--apply` a este comando como única limpieza.
-
-Cuando llegue la tabla de conversión, detener la API y verificar el respaldo.
-Se puede inspeccionar la cohorte del CSV original con:
+1. Abrir `backend/migrations/003_export_legacy.sql` en el editor SQL de esa conexión y ejecutar su SELECT, sin editar el origen.
+2. En la cuadrícula del resultado, **Exportar datos → CSV**. Exportar todas las filas de la consulta, no solo la página cargada ni una selección.
+3. Elegir UTF-8, encabezados, separador coma y entrecomillado CSV estándar. Guardar en la ruta completa que imprimió PowerShell. No cambiar horas, fechas ni marcadores vacíos en Excel.
+4. Confirmar fin de la exportación; dejar el archivo original intacto. La fuente debe incluir todo lo registrado hasta la pausa.
 
 ```powershell
-python migrations/remove_legacy_trial.py --csv legacy_import/logcitas.csv --expected-sha256 95816e865cf44387b7cb7357815ad66147f1c154f6f87da9e785676335b4b45d --database citas_motos_v2 --expected-count 83178
+$csvHash = (Get-FileHash -LiteralPath $csvPath -Algorithm SHA256).Hash.ToLowerInvariant()
+$csvHash | Set-Content -LiteralPath (Join-Path $runDir 'source.sha256') -Encoding ascii
 ```
 
-Comprobar que `filas_a_retirar` coincida con las importadas. El script
-`remove_legacy_trial.py` solo sirve para el caso alternativo de conservar
-las citas v2 de práctica: **no ejecutarlo con `--apply` para el corte
-acordado**, porque dejaría esas citas en `appointments`. En el corte
-retiraremos la tabla de citas de práctica y su auditoría con una limpieza
-completa controlada tras disponer de la nueva exportación y respaldo. Preparar un CSV
-convertido con diagnóstico y SHA nuevos antes de una nueva carga. Si la
-administradora aporta una tabla de conversión, no asumir que cada mapeo
-mantiene el cupo: validar conflictos por sede, fecha y tramo de 20 minutos.
+Un archivo nuevo implica un hash, diagnóstico y autorización de alcance nuevos. No sobrescribir el CSV de una carga en curso.
 
-## Corte operativo tras la práctica del lunes
+### 6. Validar antes de borrar (solo lectura)
 
-1. Hasta el corte, las teleoperadoras siguen creando las citas reales en la
-   web antigua. La carga del 6 de diciembre es solo una simulación: **no
-   reemplaza la fuente del día del corte**. Las citas nuevas hechas en v2
-   durante la práctica también son de prueba. Conservar el conteo inicial y
-   los reportes de la simulación para poder reconocer toda esta cohorte.
-2. Recibir la tabla de conversión y verificar si mapea citas individuales o
-   tramos por sede, fecha y hora; no inferir desplazamientos de horarios ni
-   sobreescribir citas sin un mapeo explícito. Validar que los cupos en los
-   nuevos tramos de 20 minutos no excedan la capacidad.
-3. Al decidir el corte, detener las escrituras en **ambas** aplicaciones.
-   Exportar una copia nueva y completa de logcitas desde la web antigua:
-   debe incluir las citas registradas después del CSV usado en la simulación.
-   Guardar el archivo original y su hash antes de transformarlo.
-4. Con la API v2 detenida, un respaldo verificado y el nuevo CSV listo,
-   retirar **todas** las citas de este entorno de práctica: tanto las
-   importadas como las creadas manualmente en v2. Hay que borrar primero
-   auditorías vinculadas y respetar la relación de reprogramaciones;
-   `remove_legacy_trial.py` por sí solo NO hace esta limpieza completa.
-   No ejecutar `DROP TABLE` ni borrar usuarios, horarios, sedes o catálogo.
-   Confirmar `COUNT(*) = 0` en `appointments` y `appointment_audit`; generar
-   un CSV convertido, comparar conteos, sedes e IDs contra la exportación
-   reciente, y ejecutar preflight antes de aplicar la carga definitiva. Las
-   citas ya pasadas conservan su hora histórica de 15 minutos; la conversión
-   explícita se aplica solo a las citas futuras afectadas por el nuevo
-   horario, guardando el valor original en el campo legacy.
-5. Revisar las próximas citas por sede en el planner y contrastarlas con la
-   web antigua; confirmar disponibilidad y búsqueda. **Solo entonces**
-   habilitar el agendamiento real en v2. No borrar tablas de esquema, usuarios,
-   horarios o catálogos; la limpieza se limita a la cohorte de prueba.
-
-## Aplicar y conciliar (cuando se apruebe el preflight)
-
-Detener escrituras de la API y respaldar TiDB. Usar el mismo CSV verificado.
-El modo `--apply` requiere el SHA-256 emitido en el preflight y el nombre
-exacto de la base de destino, para evitar cargar un archivo o base diferente:
+Ejecutar en la misma terminal, desde `backend`:
 
 ```powershell
-python migrations/import_legacy.py --csv legacy_import/logcitas.csv --out legacy_import/reporte/carga.json --apply --expected-sha256 <SHA256_DEL_PREFLIGHT> --database citas_motos_v2
+& $pythonExe migrations/preview_legacy.py --csv $csvPath --out (Join-Path $runDir 'diagnostico')
+if ($LASTEXITCODE -ne 0) { throw 'Fallo el diagnostico CSV' }
+& $pythonExe migrations/import_legacy.py --csv $csvPath --out (Join-Path $runDir 'preflight_offline.json') --offline
+if ($LASTEXITCODE -ne 0) { throw 'Fallo la preparacion offline; no limpiar' }
+& $pythonExe migrations/import_legacy.py --csv $csvPath --out (Join-Path $runDir 'preflight_tidb.json') --database $dbName
+if ($LASTEXITCODE -ne 0) { throw 'Fallo el preflight conectado; no limpiar' }
+& $pythonExe migrations/reset_trial_appointments.py --csv $csvPath --expected-sha256 $csvHash --database $dbName --out (Join-Path $runDir 'reset_preview.json')
+if ($LASTEXITCODE -ne 0) { throw 'Fallo la previsualizacion de limpieza' }
 ```
 
-Las filas ya importadas se detectan por `legacy_id_lg`, de modo que una
-reanudación no inserta duplicados. Los IDs históricos libres siguen siendo
-el ID visible; únicamente los que ya pertenecen a una cita v2 reciben un
-ID nuevo por encima del máximo y mantienen su `legacy_id_lg` original.
-No usar a la vez la aplicación para crear citas durante la carga. Al terminar,
-el importador ejecuta `ALTER TABLE appointments AUTO_INCREMENT = 0` para
-limpiar la caché de IDs automáticos de TiDB antes de reabrir la API.
-Si falla o se interrumpe tras insertar algunos lotes, mantener la API detenida
-y repetir el mismo comando: omitirá los `legacy_id_lg` ya presentes y
-ejecutará el ajuste de IDs al finalizar. Si ese ajuste falla otra vez,
-ejecutar manualmente `ALTER TABLE appointments AUTO_INCREMENT = 0;` en
-TiDB antes de volver a crear citas. No usar `FORCE`.
+Revisar `summary.json`, `issues.csv` y los preflight: filas, sedes, fechas, IDs, faltantes y longitud de campos. El diagnóstico descriptivo no autoriza descartar filas; el importador estricto debe aceptar TODAS. Los documentos extensos se preservan completos en `legacy_document_number_raw`. Placa/nombre/teléfono faltantes permanecen ausentes en históricos. Las nuevas citas siguen sus validaciones normales.
 
-Verificaciones en TiDB:
+Detenerse ante archivo vacío/irregular, encabezados duplicados, IDs inválidos/duplicados, sede/fecha/hora no reconocida, texto incompatible o metadatos de edición/cancelación que el importador actual no soporta. Revisar el mapeo, sin descartar filas ni inventar datos. Si faltan columnas del esquema 006, inspeccionar el esquema real: NO ejecutar automáticamente todas las migraciones ni repetir ALTER ya aplicados.
+
+`reset_preview.json` contiene los conteos a retirar, cantidad de citas origen v2, tablas preservadas y `state_sha256`. Esta huella vincula la aprobación al contenido actual de TODAS las tablas; cualquier cambio obliga a revisar otra previsualización. No es un backup. El preflight anterior a la limpieza puede mostrar ya importadas o colisiones: no equivale a la conciliación de la nueva carga.
+
+### 7–8. Confirmar y limpiar según modalidad
+
+Presentar al usuario la base, CSV/hash, conteos a retirar, citas v2 a clasificar y lista preservada. Confirmar que TODAS las citas actuales son de prueba y que ambas aplicaciones siguen sin escrituras. Si hay alguna real exclusiva de v2, detenerse. Para B, confirmar además la lista exacta de configuración a retirar/conservar.
+
+**A, solo tras esa confirmación:**
+
+```powershell
+$reviewedState = (Get-Content -Raw -LiteralPath (Join-Path $runDir 'reset_preview.json') | ConvertFrom-Json).state_sha256
+& $pythonExe migrations/reset_trial_appointments.py --csv $csvPath --expected-sha256 $csvHash --database $dbName --out (Join-Path $runDir 'reset_apply.json') --apply --expected-state-sha256 $reviewedState --writers-stopped --all-appointments-are-test
+if ($LASTEXITCODE -ne 0) { throw 'Limpieza no confirmada; inspeccionar estado y reporte sin repetirla' }
+```
+
+Las opciones de pausa y pruebas son afirmaciones humanas, no comprobaciones automáticas de la naturaleza de las citas. La herramienta valida el destino y archivo, detecta dependencias externas no previstas y rechaza cambios desde el preview. Borra auditorías y reservas, retira enlaces de reprogramación y elimina todas las citas dentro de una transacción, sin DROP ni desactivar restricciones. Esperado tras COMMIT: cero citas, auditorías y reservas; configuración intacta. Conserva identidad/contraseña/permisos del superadministrador.
+
+**B:** usar A para las citas; la limpieza de configuración es un paso adicional específico de la lista aprobada. Inventariar IDs y referencias actuales; preparar SQL o una acción puntual revisable que preserve el superadministrador y las aprobaciones del equipo, use transacción, respete dependencias y compruebe después el resultado. No existe un comando genérico para borrar usuarios/configuración. No reutilizar los IDs ni horarios fechados del ensayo anterior. Si no está definida la lista, ejecutar solo la previsualización y pedir esa decisión; no convertir A en B.
+
+### 9. Importar el MISMO archivo validado
+
+Mantener la pausa. Verificar nuevamente hash, base y destino vacío tras A (o estado conocido si se reanuda una carga). No mezclar archivos ni crear citas mientras carga:
+
+```powershell
+if ((Get-FileHash -LiteralPath $csvPath -Algorithm SHA256).Hash.ToLowerInvariant() -ne $csvHash) { throw 'El CSV cambio' }
+& $pythonExe migrations/import_legacy.py --csv $csvPath --out (Join-Path $runDir 'carga.json') --apply --expected-sha256 $csvHash --database $dbName
+if ($LASTEXITCODE -ne 0) { throw 'Carga interrumpida; mantener pausa e inspeccionar sin repetir reset' }
+```
+
+Después de un destino vacío se esperan todos los IDs originales y cero remapeos. El importador carga lotes de 300 filas y, al finalizar, ejecuta `ALTER TABLE appointments AUTO_INCREMENT = 0` para vaciar la caché de asignación de TiDB. No usar FORCE ni asumir que un informe antiguo prueba que terminó el ajuste.
+
+### 10. Conciliar sin escrituras
+
+```powershell
+& $pythonExe migrations/reconcile_legacy.py --csv $csvPath --expected-sha256 $csvHash --database $dbName --out (Join-Path $runDir 'conciliacion.json')
+if ($LASTEXITCODE -ne 0) { throw 'Hay diferencias: revisar antes de habilitar operacion' }
+```
+
+Esperado: `coincide_completamente=true`, filas idénticas = filas del CSV = filas del destino; ningún faltante, duplicado o extra, columnas sin diferencias y sedes coincidentes. Se comparan IDs y TODAS las columnas importadas, incluidas horas originales y textos legacy. Calcular todo desde la exportación de esa ejecución, nunca fijar 83 716 ni otro conteo anterior. Si hubo actividad posterior, explicar las diferencias y decidir su tratamiento; no restaurar conteos automáticamente.
+
+Consultas auxiliares en TiDB/DBeaver (solo lectura):
 
 ```sql
-SELECT COUNT(*) AS historicas,
-       COUNT(DISTINCT legacy_id_lg) AS ids_legacy,
+SELECT COUNT(*) AS total, COUNT(DISTINCT legacy_id_lg) AS ids_legacy,
+       SUM(legacy_id_lg IS NULL) AS creadas_v2,
        SUM(scheduled_time IS NULL) AS sin_hora,
-       SUM(id <> legacy_id_lg) AS ids_remapeados
-FROM appointments
-WHERE legacy_id_lg IS NOT NULL;
-
-SELECT b.code, COUNT(*) AS historicas
-FROM appointments a JOIN branches b ON b.id = a.branch_id
-WHERE a.legacy_id_lg IS NOT NULL
-GROUP BY b.code ORDER BY b.code;
+       SUM(legacy_id_lg IS NOT NULL AND id <> legacy_id_lg) AS remapeadas
+FROM appointments;
+SELECT b.code, COUNT(*) AS citas FROM appointments a
+JOIN branches b ON b.id = a.branch_id GROUP BY b.code ORDER BY b.code;
+SELECT COUNT(*) AS auditorias FROM appointment_audit;
+SELECT COUNT(*) AS reservas FROM slot_holds;
 ```
 
-Esperado para el CSV actual: 83 178 históricas; 83 178 IDs legacy únicos;
-46 sin hora; PAN 15 110, SM 22 225, SM_MML 23 525, SUR 22 318.
-El preflight conectado actual indica cinco IDs remapeados. Las cinco citas
-v2 anteriores siguen conservando su propio ID; su equivalente histórico
-queda vinculado por `legacy_id_lg`.
-Comparar además muestras por fecha/sede y comprobar en búsqueda y Excel.
-La importación no crea datos de contacto faltantes: las cadenas vacías
-representan ausencia; los documentos largos se guardan completos en
-`legacy_document_number_raw`.
+### 11–12. HTTP/interfaz y reapertura
 
-Si la fuente PostgreSQL recibe citas nuevas entre la exportación y el corte,
-hacer una nueva exportación y repetir el preflight. Nunca mezclar los
-conteos de dos archivos distintos.
+En la web v2, el usuario realiza el login de superadministrador (nunca compartir contraseña o token). Verificar:
+
+- Planner por sede y detalle de una cita importada: fecha/hora real coincidente con el CSV, incluidos minutos intermedios. Históricos sin hora siguen en búsqueda/Excel, no ocupan cupos en el planner.
+- Buscar una cita existente por placa/documento/teléfono y nombre; abrir detalle e historial sin guardar cambios.
+- Exportar Excel con filtros de fecha de creación y de agendamiento independientes, por separado y combinados; contrastar IDs/fechas y conteos con TiDB. Revisar también rangos inválidos. Guardar archivos privados fuera de Git.
+- Usuarios, campañas y horarios reflejan lo acordado para A o B; comprobar el acceso del administrador. No cambiar configuración ni crear cuentas/citas para esta verificación sin anunciar su alcance y retirada.
+- Tramos con sobrecupo importado: todas las citas visibles con sus horas, cero plazas nuevas y sin posibilidad de reservar en el tramo. No intentar crear una reserva para demostrarlo si eso pudiera modificar datos.
+- API publicada: salud y conexión a BD correctas; rutas protegidas rechazan llamadas sin token. La interfaz autenticada debe cargar datos sin errores de HTTP/CORS. Las pruebas de funciones Python no sustituyen esto.
+
+Solo reabrir escrituras de v2 tras conciliación y validación; registrar autorización, hora y resultado. Mantener legacy sin nuevas escrituras después del corte para evitar divergencia. No retirar Azure hasta validar operación y alcance de retirada; no desplegar por el solo hecho de recargar datos.
+
+## Recuperación ante interrupciones
+
+- Leer reportes y consultar estado real antes de reintentar. NO repetir un reset porque figure como último paso del avance.
+- Si la limpieza falla antes de COMMIT, verificar que la transacción se revirtió. Si hay pérdida de conexión cerca del COMMIT, el estado es desconocido hasta consultarlo. Si el reporte dice `commit_terminado_verificacion_pendiente_no_repetir_limpieza`, revisar conteos y configuración; no volver a borrar por falta del mensaje final.
+- Si la carga quedó parcial: mantener pausa, verificar mismo archivo/hash/base, IDs presentes, filas faltantes y configuración preservada. Usar preflight y conciliación; esperar diferencias por carga parcial. No cambiar CSV ni repetir limpieza.
+- Repetir SOLO el comando de importación con el mismo CSV/hash/base. Omite los `legacy_id_lg` presentes; no duplica filas. Esto no verifica ni corrige el contenido de filas ya existentes: conciliar antes/después y detenerse si hay discrepancias o actividad ajena a la carga.
+- Si solo falló el ajuste de caché, inspeccionar primero; el mismo importador vuelve a intentarlo. Si persiste, ejecutar expresamente `ALTER TABLE appointments AUTO_INCREMENT = 0;` en el destino verificado antes de reabrir escrituras. No hacerlo durante el cierre actual.
+- Si aparecen citas reales exclusivas de v2 o cambios no explicados, detener la limpieza y resolver su preservación con el usuario. No usar borrado forzado ni restaurar conteos antiguos.
+
+## Pruebas del procedimiento sin tocar TiDB
+
+Desde la raíz del repositorio:
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s backend/tests -v
+```
+
+Las pruebas usan SQLite en memoria y CSV sintéticos temporales: verifican relaciones, rechazo de previews obsoletos, preservación de configuración, CSV irregular y conciliación de horas. No prueban un reset real en TiDB ni equivalen a validar la interfaz. Los `--help`, diagnóstico offline, preview y conciliación conectados son comprobaciones permitidas antes de cualquier aplicación.
+
+Para la precarga del formulario de horarios, desde `frontend`:
+
+```powershell
+flutter test --no-pub test/schedule_admin_screen_test.dart
+```
+
+Esta prueba usa un API simulado y no guarda horarios ni se conecta a TiDB. La
+corrección local precarga la versión aplicable a la fecha elegida, incluidos
+horas, intervalos, cupos y sábado cerrado. Mientras no se publique esa
+corrección, la web actual puede mostrar 08:00 en el formulario aunque la lista
+de versiones guardadas y TiDB indiquen 07:00: no pulsar Guardar sin comprobarlo.

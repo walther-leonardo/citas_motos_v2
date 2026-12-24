@@ -76,8 +76,7 @@ $apiUrl = gcloud run services describe citas-motos-api --project=planner-moto-20
 if ($LASTEXITCODE -eq 0 -and $apiUrl) {
     $apiUrl = $apiUrl.Trim()
     "API address: $apiUrl"
-}
-else {
+} else {
     throw "Could not retrieve the API address. Check your Google Cloud login and project access."
 }
 

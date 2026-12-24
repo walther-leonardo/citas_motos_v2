@@ -1,3 +1,4 @@
+import json
 from datetime import date, datetime, time, timedelta
 from typing import Any, Literal
 from zoneinfo import ZoneInfo
@@ -9,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.database import get_engine
 from app.security import require_roles
+from app.lunch import LunchPeriod, lunch_problem, read_lunch
 
 
 router = APIRouter(
@@ -25,6 +27,8 @@ class DayScheduleInput(BaseModel):
     closes_at: time | None = None
     interval_minutes: Literal[15, 20, 30] = 20
     capacity_per_interval: int = Field(default=2, ge=1, le=65535)
+
+    lunch_periods: list[LunchPeriod] | None = None
 
     @model_validator(mode="after")
     def validate_time_range(self):
@@ -62,6 +66,7 @@ class ScheduleDayResponse(BaseModel):
     closes_at: time | None
     interval_minutes: int
     capacity_per_interval: int
+    lunch_periods: list[LunchPeriod] = Field(default_factory=list)
 
 
 class ScheduleVersionResponse(BaseModel):
@@ -125,7 +130,7 @@ def list_schedules(branch_id: int) -> list[dict[str, Any]]:
                        v.created_at, d.weekday, d.is_open,
                        CAST(d.opens_at AS CHAR) AS opens_at,
                        CAST(d.closes_at AS CHAR) AS closes_at,
-                       d.interval_minutes, d.capacity_per_interval
+                       d.interval_minutes, d.capacity_per_interval, d.lunch_periods
                 FROM branch_schedule_versions AS v
                 LEFT JOIN branch_schedule_days AS d
                   ON d.schedule_version_id = v.id
@@ -159,10 +164,32 @@ def list_schedules(branch_id: int) -> list[dict[str, Any]]:
                     "closes_at": _time_value(row["closes_at"]),
                     "interval_minutes": int(row["interval_minutes"]),
                     "capacity_per_interval": int(row["capacity_per_interval"]),
+                    "lunch_periods": read_lunch(row["lunch_periods"]),
                 }
             )
 
     return list(versions.values())
+
+
+def _lunch_for_save(config: DayScheduleInput, previous: list[LunchPeriod]) -> list[LunchPeriod]:
+    if config.lunch_periods is None:
+        return previous
+    old_by_space = {period.space: period for period in previous}
+    seen = set()
+    for period in config.lunch_periods:
+        if period.space in seen:
+            raise HTTPException(422, f"Almuerzo duplicado en el espacio {period.space}.")
+        seen.add(period.space)
+        if old_by_space.get(period.space) == period:
+            continue
+        if not config.is_open:
+            raise HTTPException(422, "Configura almuerzos nuevos solo para días abiertos.")
+        assert config.opens_at is not None and config.closes_at is not None
+        problem = lunch_problem(period, config.opens_at, config.closes_at,
+                                config.interval_minutes, config.capacity_per_interval)
+        if problem:
+            raise HTTPException(422, f"Espacio {period.space}: el almuerzo {problem}.")
+    return sorted(config.lunch_periods, key=lambda period: period.space)
 
 
 @router.put("/{branch_id}/schedule", response_model=ScheduleVersionResponse)
@@ -198,6 +225,23 @@ def save_schedule(
         ).first()
         if branch is None:
             raise HTTPException(status_code=404, detail="Branch not found.")
+
+        lunch_rows = connection.execute(text("""
+            SELECT d.weekday, d.lunch_periods
+            FROM branch_schedule_days d
+            WHERE d.schedule_version_id = (
+                SELECT id FROM branch_schedule_versions
+                WHERE branch_id = :branch_id AND valid_from <= :day
+                  AND (valid_from = :day OR valid_to IS NULL OR valid_to >= :day)
+                ORDER BY valid_from DESC LIMIT 1
+            ) AND d.weekday IN (1, 6)
+        """), {"branch_id": branch_id, "day": payload.valid_from}).mappings()
+        previous_lunch = {row["weekday"]: read_lunch(row["lunch_periods"]) for row in lunch_rows}
+        weekdays = _lunch_for_save(payload.weekdays, previous_lunch.get(1, []))
+        saturday = _lunch_for_save(payload.saturday, previous_lunch.get(6, []))
+        for config in weekday_configs:
+            periods = weekdays if config["weekday"] <= 5 else saturday if config["weekday"] == 6 else []
+            config["lunch_periods"] = json.dumps([period.model_dump(mode="json") for period in periods]) if periods else None
 
         next_version = connection.execute(
             text(
@@ -305,11 +349,11 @@ def save_schedule(
                 """
                 INSERT INTO branch_schedule_days (
                     schedule_version_id, weekday, is_open, opens_at, closes_at,
-                    interval_minutes, capacity_per_interval
+                    interval_minutes, capacity_per_interval, lunch_periods
                 )
                 VALUES (
                     :version_id, :weekday, :is_open, :opens_at, :closes_at,
-                    :interval_minutes, :capacity_per_interval
+                    :interval_minutes, :capacity_per_interval, :lunch_periods
                 )
                 """
             ),
@@ -339,7 +383,7 @@ def save_schedule(
                 SELECT weekday, is_open,
                        CAST(opens_at AS CHAR) AS opens_at,
                        CAST(closes_at AS CHAR) AS closes_at,
-                       interval_minutes, capacity_per_interval
+                       interval_minutes, capacity_per_interval, lunch_periods
                 FROM branch_schedule_days
                 WHERE schedule_version_id = :version_id
                 ORDER BY weekday
@@ -362,6 +406,7 @@ def save_schedule(
                 "closes_at": _time_value(row["closes_at"]),
                 "interval_minutes": int(row["interval_minutes"]),
                 "capacity_per_interval": int(row["capacity_per_interval"]),
+                "lunch_periods": read_lunch(row["lunch_periods"]),
             }
             for row in day_rows
         ],

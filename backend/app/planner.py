@@ -4,11 +4,12 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import text
 
 from app.database import get_engine
 from app.security import get_authenticated_user
+from app.lunch import LunchPeriod, lunch_warnings, read_lunch
 
 
 router = APIRouter(
@@ -48,6 +49,7 @@ class PlannerSlot(BaseModel):
     available_spaces: int
     bookable: bool
     appointments: list[PlannerAppointment]
+    lunch_periods: list[LunchPeriod] = Field(default_factory=list)
 
 
 class PlannerDay(BaseModel):
@@ -61,6 +63,7 @@ class PlannerResponse(BaseModel):
     branch_id: int
     branch_name: str
     days: list[PlannerDay]
+    lunch_warnings: list[str] = Field(default_factory=list)
 
 
 def _as_time(value: Any) -> time:
@@ -92,7 +95,7 @@ def get_planner(branch_id: int = Query(gt=0)) -> PlannerResponse:
                 SELECT v.id, v.valid_from, v.valid_to, d.weekday, d.is_open,
                        CAST(d.opens_at AS CHAR) AS opens_at,
                        CAST(d.closes_at AS CHAR) AS closes_at,
-                       d.interval_minutes, d.capacity_per_interval
+                       d.interval_minutes, d.capacity_per_interval, d.lunch_periods
                 FROM branch_schedule_versions v
                 JOIN branch_schedule_days d ON d.schedule_version_id=v.id
                 WHERE v.branch_id=:branch_id AND v.valid_from<=:last
@@ -146,6 +149,7 @@ def get_planner(branch_id: int = Query(gt=0)) -> PlannerResponse:
         )
     closed = {row["closure_date"]: row["reason"] for row in closures}
     days = []
+    warnings = []
     for offset in range(15):
         day = first + timedelta(days=offset)
         existing = appointments[day]
@@ -179,6 +183,9 @@ def get_planner(branch_id: int = Query(gt=0)) -> PlannerResponse:
                 start = datetime.combine(day, opens)
                 end = datetime.combine(day, closes)
                 interval = timedelta(minutes=minutes)
+                periods = read_lunch(schedule["lunch_periods"])
+                if day == first:
+                    warnings = lunch_warnings(periods, opens, closes, minutes, capacity)
                 while start + interval <= end:
                     next_time = (start + interval).time()
                     booked = sum(
@@ -194,6 +201,8 @@ def get_planner(branch_id: int = Query(gt=0)) -> PlannerResponse:
                         start_time=start.time(), capacity=capacity, held=reserved,
                         available_spaces=free, bookable=start > now and free > 0,
                         appointments=[],
+                        lunch_periods=[period for period in periods
+                                       if period.space <= capacity and period.overlaps(start.time(), next_time)],
                     )
                     start += interval
         # Mostrar citas antiguas en el tramo actual sin alterar su hora real.
@@ -213,4 +222,4 @@ def get_planner(branch_id: int = Query(gt=0)) -> PlannerResponse:
             date=day, reason=reason, total=len(existing),
             slots=[slots[key] for key in sorted(slots)],
         ))
-    return PlannerResponse(branch_id=branch_id, branch_name=branch["name"], days=days)
+    return PlannerResponse(branch_id=branch_id, branch_name=branch["name"], days=days, lunch_warnings=warnings)
